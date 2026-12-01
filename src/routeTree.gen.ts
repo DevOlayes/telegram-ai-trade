@@ -14,6 +14,7 @@ import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as ShareRouteImport } from './routes/share'
 import { Route as AdminAnalyticsRouteImport } from './routes/admin.analytics'
+import { Route as ApiAdminBroadcastCreateRouteImport } from './routes/api/admin/broadcast-create'
 import { Route as ApiAdminBroadcastUploadRouteImport } from './routes/api/admin/broadcast-upload'
 import { Route as ApiAdminMediaRouteImport } from './routes/api/admin/media'
 import { Route as ApiAdminSubscribersRouteImport } from './routes/api/admin/subscribers'
@@ -46,6 +47,11 @@ const AdminAnalyticsRoute = AdminAnalyticsRouteImport.update({
   id: '/analytics',
   path: '/analytics',
   getParentRoute: () => AdminRoute,
+} as any)
+const ApiAdminBroadcastCreateRoute = ApiAdminBroadcastCreateRouteImport.update({
+  id: '/api/admin/broadcast-create',
+  path: '/api/admin/broadcast-create',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const ApiAdminBroadcastUploadRoute = ApiAdminBroadcastUploadRouteImport.update({
   id: '/api/admin/broadcast-upload',
@@ -91,6 +97,7 @@ export interface FileRoutesByFullPath {
   '/auth': typeof AuthRoute
   '/share': typeof ShareRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
+  '/api/admin/broadcast-create': typeof ApiAdminBroadcastCreateRoute
   '/api/admin/broadcast-upload': typeof ApiAdminBroadcastUploadRoute
   '/api/admin/media': typeof ApiAdminMediaRoute
   '/api/admin/subscribers': typeof ApiAdminSubscribersRoute
@@ -105,6 +112,7 @@ export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
   '/share': typeof ShareRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
+  '/api/admin/broadcast-create': typeof ApiAdminBroadcastCreateRoute
   '/api/admin/broadcast-upload': typeof ApiAdminBroadcastUploadRoute
   '/api/admin/media': typeof ApiAdminMediaRoute
   '/api/admin/subscribers': typeof ApiAdminSubscribersRoute
@@ -120,6 +128,7 @@ export interface FileRoutesById {
   '/auth': typeof AuthRoute
   '/share': typeof ShareRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
+  '/api/admin/broadcast-create': typeof ApiAdminBroadcastCreateRoute
   '/api/admin/broadcast-upload': typeof ApiAdminBroadcastUploadRoute
   '/api/admin/media': typeof ApiAdminMediaRoute
   '/api/admin/subscribers': typeof ApiAdminSubscribersRoute
@@ -136,6 +145,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/share'
     | '/admin/analytics'
+    | '/api/admin/broadcast-create'
     | '/api/admin/broadcast-upload'
     | '/api/admin/media'
     | '/api/admin/subscribers'
@@ -150,6 +160,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/share'
     | '/admin/analytics'
+    | '/api/admin/broadcast-create'
     | '/api/admin/broadcast-upload'
     | '/api/admin/media'
     | '/api/admin/subscribers'
@@ -164,6 +175,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/share'
     | '/admin/analytics'
+    | '/api/admin/broadcast-create'
     | '/api/admin/broadcast-upload'
     | '/api/admin/media'
     | '/api/admin/subscribers'
@@ -178,6 +190,7 @@ export interface RootRouteChildren {
   AdminRoute: typeof AdminRouteWithChildren
   AuthRoute: typeof AuthRoute
   ShareRoute: typeof ShareRoute
+  ApiAdminBroadcastCreateRoute: typeof ApiAdminBroadcastCreateRoute
   ApiAdminBroadcastUploadRoute: typeof ApiAdminBroadcastUploadRoute
   ApiAdminMediaRoute: typeof ApiAdminMediaRoute
   ApiAdminSubscribersRoute: typeof ApiAdminSubscribersRoute
@@ -223,6 +236,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/admin/analytics'
       preLoaderRoute: typeof AdminAnalyticsRouteImport
       parentRoute: typeof AdminRoute
+    }
+    '/api/admin/broadcast-create': {
+      id: '/api/admin/broadcast-create'
+      path: '/api/admin/broadcast-create'
+      fullPath: '/api/admin/broadcast-create'
+      preLoaderRoute: typeof ApiAdminBroadcastCreateRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/api/admin/broadcast-upload': {
       id: '/api/admin/broadcast-upload'
@@ -291,6 +311,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminRoute: AdminRouteWithChildren,
   AuthRoute: AuthRoute,
   ShareRoute: ShareRoute,
+  ApiAdminBroadcastCreateRoute: ApiAdminBroadcastCreateRoute,
   ApiAdminBroadcastUploadRoute: ApiAdminBroadcastUploadRoute,
   ApiAdminMediaRoute: ApiAdminMediaRoute,
   ApiAdminSubscribersRoute: ApiAdminSubscribersRoute,
