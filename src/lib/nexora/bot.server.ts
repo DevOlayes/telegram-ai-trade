@@ -52,7 +52,7 @@ const bonusLine = (u: LexoraUser, bonus: number | string) => {
 };
 
 const creditTerms = (s: Settings) =>
-  `Promotional trading credit, not a cash deposit. Unspent credit expires 48 hours after claiming (existing claims: 48 hours from rollout). It cannot be withdrawn or reused once spent. Trading results are synthetic; profits are not guaranteed. Withdrawals require more than $10 in eligible profit, with no account-age waiting period. A one-time service charge may still apply before review. No deposit is needed to start; trading access requires sharing on 2 platforms for 24h access.`;
+  `Promotional trading credit, not a cash deposit. Unspent credit expires 48 hours after claiming (existing claims: 48 hours from rollout). It cannot be withdrawn or reused once spent. Trading results are synthetic; profits are not guaranteed. Withdrawals require more than $10 in eligible profit, with no account-age waiting period. A one-time service charge may still apply before review. New accounts can start trading without a sharing requirement. After a completed profitable trade, returning users may be asked to share on 2 platforms for 24-hour trading access.`;
 
 const creditExpiryNotice = (u: LexoraUser, bonus: number | string) => {
   if (toCents(bonus) <= 0 || !u.bonus_expires_at) return "";
@@ -64,7 +64,7 @@ const creditExpiryNotice = (u: LexoraUser, bonus: number | string) => {
 };
 
 export const appUrl = () =>
-  workerEnv.APP_URL ?? "https://project--f7d5b767-7e2d-482f-a147-2287f89d926c.lovable.app";
+  workerEnv.APP_URL ?? "https://telegram-ai-trade.godwin2000vic.workers.dev";
 export const botUsername = () => workerEnv.TELEGRAM_BOT_USERNAME ?? "nexoraiaxbot";
 export const refLink = (code: string) => `https://t.me/${botUsername()}?start=${code}`;
 
