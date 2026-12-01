@@ -10,7 +10,7 @@ const workerEnv = env as unknown as {
 };
 const API = () => `https://api.telegram.org/bot${workerEnv.TELEGRAM_BOT_TOKEN}`;
 
-export type Button = { text: string; data?: string; url?: string; copy?: string };
+export type Button = { text: string; data?: string; url?: string; webApp?: string; copy?: string };
 
 export function kb(rows: Button[][]) {
   return {
@@ -18,9 +18,11 @@ export function kb(rows: Button[][]) {
       row.map((b) =>
         b.copy
           ? { text: b.text, copy_text: { text: b.copy } }
-          : b.url
-            ? { text: b.text, url: b.url }
-            : { text: b.text, callback_data: b.data! },
+          : b.webApp
+            ? { text: b.text, web_app: { url: b.webApp } }
+            : b.url
+              ? { text: b.text, url: b.url }
+              : { text: b.text, callback_data: b.data! },
       ),
     ),
   };
