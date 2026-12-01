@@ -48,8 +48,8 @@ export type Settings = {
 
 const DEFAULTS: Settings = {
   welcome_bonus: 25,
-  min_withdrawal: 30,
-  withdrawal_wait_hours: 72,
+  min_withdrawal: 10,
+  withdrawal_wait_hours: 0,
   referral_reward: 2,
   durations: [30, 45, 60, 120, 180, 240],
   risk_profiles: { conservative: 0.1, balanced: 0.25, aggressive: 0.45 },
