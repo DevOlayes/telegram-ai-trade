@@ -48,6 +48,7 @@ export const Route = createFileRoute("/api/miniapp/overview")({
             .select("id,first_name,referral_code,status").eq("telegram_id", telegramUser.id).maybeSingle();
           if (userError) throw userError;
           if (!user) return Response.json({ error: "Your LEXORA account was not found. Start the bot first, then reopen the Mini App." }, { status: 404 });
+          if (user.status === "blocked") return Response.json({ error: "This LEXORA account is restricted." }, { status: 403 });
 
           const [balance, tradesResult, referralsResult, rewardsResult, depositsResult, withdrawalsResult, transactionsResult, milestonesResult, userMilestonesResult] = await Promise.all([
             db().from("balances").select("balance,bonus,profit,referral_balance").eq("user_id", user.id).maybeSingle(),
