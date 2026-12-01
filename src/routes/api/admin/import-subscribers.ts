@@ -30,8 +30,10 @@ export const Route = createFileRoute("/api/admin/import-subscribers")({
         const unique = new Map<number, { telegram_id: number; username: string | null; first_name: string | null }>();
         let invalid = 0;
         for (const item of input.contacts as ImportedContact[]) {
-          const telegramId = Number(item?.telegram_id);
-          if (!Number.isSafeInteger(telegramId) || telegramId <= 0) {
+          if (!item || typeof item !== "object") { invalid++; continue; }
+          const rawTelegramId = String(item.telegram_id ?? "").trim();
+          const telegramId = Number(rawTelegramId);
+          if (!/^\d+$/.test(rawTelegramId) || !Number.isSafeInteger(telegramId) || telegramId <= 0) {
             invalid++;
             continue;
           }
@@ -64,7 +66,7 @@ export const Route = createFileRoute("/api/admin/import-subscribers")({
               telegram_id: contact.telegram_id,
               username: contact.username,
               first_name: contact.first_name,
-              referral_code: \`IMP\${crypto.randomUUID().replace(/-/g, "").slice(0, 8).toUpperCase()}\`,
+              referral_code: "IMP" + crypto.randomUUID().replace(/-/g, "").slice(0, 8).toUpperCase(),
               referral_source: "csv_import",
               status: "active",
               bonus_amount: 0,

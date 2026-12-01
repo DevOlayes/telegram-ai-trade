@@ -522,7 +522,7 @@ function BroadcastTab() {
       return {
         imported: result.imported ?? 0,
         alreadyExisting: result.alreadyExisting ?? 0,
-        invalid: result.invalid ?? 0,
+        invalid: (result.invalid ?? 0) + (csvStats?.invalid ?? 0),
       };
     },
     onSuccess: (result) => {
