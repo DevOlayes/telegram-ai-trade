@@ -30,6 +30,7 @@ export type BroadcastButton = { text: string; action?: string | undefined; url?:
 
 export const AUDIENCES = [
   { id: "all", label: "All users" },
+  { id: "imported", label: "Imported contacts" },
   { id: "abandoned_withdrawals", label: "Abandoned withdrawals" },
   { id: "has_profit", label: "Has withdrawable profit" },
   { id: "never_traded", label: "Never traded" },
@@ -38,7 +39,7 @@ export const AUDIENCES = [
 
 export type AudienceId = (typeof AUDIENCES)[number]["id"];
 
-type Recipient = { user_id: string; telegram_id: number };
+type Recipient = { user_id: string; telegram_id: number; referral_source?: string | null };
 
 // The database returns at most 1000 rows per request, so read in pages.
 async function fetchAll<T>(build: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>): Promise<T[]> {
@@ -56,12 +57,12 @@ async function fetchAll<T>(build: (from: number, to: number) => PromiseLike<{ da
 async function activeUsers(): Promise<Recipient[]> {
   // Do not use SQL "status != blocked" here: SQLite excludes NULL statuses from
   // that comparison, which can silently produce an empty audience for existing users.
-  const data = await fetchAll<{ id: string; telegram_id: number | string | null; status?: string | null }>((a, b) =>
-    db().from("users").select("id,telegram_id,status").order("id").range(a, b) as never,
+  const data = await fetchAll<{ id: string; telegram_id: number | string | null; status?: string | null; referral_source?: string | null }>((a, b) =>
+    db().from("users").select("id,telegram_id,status,referral_source").order("id").range(a, b) as never,
   );
   return data
     .filter((u) => u.status !== "blocked" && u.telegram_id !== null && u.telegram_id !== undefined && Number.isSafeInteger(Number(u.telegram_id)) && Number(u.telegram_id) > 0)
-    .map((u) => ({ user_id: u.id, telegram_id: Number(u.telegram_id) }));
+    .map((u) => ({ user_id: u.id, telegram_id: Number(u.telegram_id), referral_source: u.referral_source ?? null }));
 }
 
 /** Resolve the list of telegram recipients for an audience. */
@@ -73,6 +74,7 @@ export async function resolveAudience(
   const byId = new Map(base.map((r) => [r.user_id, r]));
 
   if (audience === "all") return base;
+  if (audience === "imported") return base.filter((recipient) => recipient.referral_source === "csv_import");
 
   if (audience === "abandoned_withdrawals") {
     const { abandonedWithdrawals } = await import("./payments.server");

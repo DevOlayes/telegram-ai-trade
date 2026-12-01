@@ -35,7 +35,7 @@ export const Route = createFileRoute("/api/admin/broadcast-upload")({
         const extension = file.name.split(".").pop()?.toLowerCase() ?? "";
         if (!spec || !spec.extensions.includes(extension)) return Response.json({ error: "Only matching JPG, PNG, WebP, or MP4 files are supported" }, { status: 415 });
         if (spec.mediaType === "photo" && file.size > 10 * 1024 * 1024) return Response.json({ error: "Telegram photo uploads must be 10 MB or smaller. For larger media, use an MP4 video." }, { status: 413 });
-        if (!["all", "active", "inactive", "depositors", "withdrawers", "abandoned_withdrawals", "has_profit", "never_traded"].includes(audience)) {
+        if (!["all", "active", "inactive", "depositors", "withdrawers", "abandoned_withdrawals", "has_profit", "never_traded", "imported"].includes(audience)) {
           return Response.json({ error: "Unsupported audience" }, { status: 400 });
         }
         if (body.length > 1024) return Response.json({ error: "Telegram limits media captions to 1024 characters. Shorten this message or send it as a text-only broadcast." }, { status: 413 });

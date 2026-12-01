@@ -383,6 +383,36 @@ You can restart your withdrawal right now:
 
 ⚠️ Withdrawals above $5,000 go through an additional review before being fulfilled.`;
 
+
+type CsvContact = { telegram_id: number; username: string | null; first_name: string | null };
+
+function parseCsvRows(input: string): string[][] {
+  const text = input.replace(/^\uFEFF/, "");
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let cell = "";
+  let quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const char = text[i]!;
+    if (quoted) {
+      if (char === '"' && text[i + 1] === '"') { cell += '"'; i++; }
+      else if (char === '"') quoted = false;
+      else cell += char;
+    } else if (char === '"' && cell.length === 0) {
+      quoted = true;
+    } else if (char === ",") {
+      row.push(cell); cell = "";
+    } else if (char === "\n" || char === "\r") {
+      if (char === "\r" && text[i + 1] === "\n") i++;
+      row.push(cell); rows.push(row); row = []; cell = "";
+    } else {
+      cell += char;
+    }
+  }
+  if (cell.length || row.length) { row.push(cell); rows.push(row); }
+  return rows.filter((values) => values.some((value) => value.trim().length > 0));
+}
+
 function BroadcastTab() {
   const qc = useQueryClient();
   const [audience, setAudience] = useState<string>("all");
@@ -393,6 +423,91 @@ function BroadcastTab() {
   const [action, setAction] = useState<string>("wd");
   const [actionText, setActionText] = useState("💸 WITHDRAW NOW");
   const [openId, setOpenId] = useState<string | null>(null);
+  const [csvFileName, setCsvFileName] = useState("");
+  const [csvContacts, setCsvContacts] = useState<CsvContact[]>([]);
+  const [csvStats, setCsvStats] = useState<{ valid: number; invalid: number; duplicates: number } | null>(null);
+  const [csvError, setCsvError] = useState("");
+  const [csvImportResult, setCsvImportResult] = useState<{ imported: number; alreadyExisting: number; invalid: number } | null>(null);
+
+  async function selectCsvFile(file: File) {
+    setCsvError("");
+    setCsvImportResult(null);
+    setCsvContacts([]);
+    setCsvStats(null);
+    setCsvFileName(file.name);
+    if (!file.name.toLowerCase().endsWith(".csv") && file.type !== "text/csv") {
+      setCsvError("Please choose a CSV file.");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setCsvError("CSV files must be 5 MB or smaller.");
+      return;
+    }
+    try {
+      const rows = parseCsvRows(await file.text());
+      if (rows.length < 2) throw new Error("The CSV needs a header row and at least one data row.");
+      const headers = rows[0]!.map((value) => value.trim());
+      const normalized = headers.map((value) => value.toLowerCase().replace(/[^a-z0-9]/g, ""));
+      const aliases = new Set(["telegramid", "tgid", "tguserid", "chatid", "usertelegramid", "userid"]);
+      let telegramIndex = normalized.findIndex((value) => aliases.has(value));
+      if (telegramIndex < 0) {
+        const idIndex = normalized.indexOf("id");
+        if (idIndex >= 0 && rows.slice(1).some((row) => /^\d+$/.test((row[idIndex] ?? "").trim()))) telegramIndex = idIndex;
+      }
+      if (telegramIndex < 0) throw new Error("I couldn't identify the Telegram ID column. Use a header such as telegram_id, tg_id, chat_id, or user_id.");
+      const usernameIndex = normalized.findIndex((value) => ["username", "telegramusername", "handle"].includes(value));
+      const firstNameIndex = normalized.findIndex((value) => ["firstname", "givenname", "name"].includes(value));
+      const unique = new Map<number, CsvContact>();
+      let invalid = 0;
+      let duplicates = 0;
+      for (const row of rows.slice(1)) {
+        const rawId = (row[telegramIndex] ?? "").trim();
+        const telegramId = Number(rawId);
+        if (!/^\d+$/.test(rawId) || !Number.isSafeInteger(telegramId) || telegramId <= 0) {
+          invalid++;
+          continue;
+        }
+        if (unique.has(telegramId)) { duplicates++; continue; }
+        const username = usernameIndex >= 0 ? (row[usernameIndex] ?? "").trim().replace(/^@/, "").slice(0, 64) : "";
+        const firstName = firstNameIndex >= 0 ? (row[firstNameIndex] ?? "").trim().slice(0, 128) : "";
+        unique.set(telegramId, { telegram_id: telegramId, username: username || null, first_name: firstName || null });
+      }
+      if (unique.size === 0) throw new Error("No valid Telegram IDs were found in this CSV.");
+      if (unique.size > 5000) throw new Error("This import contains more than 5,000 unique contacts. Split the CSV into smaller files.");
+      const contacts = [...unique.values()];
+      setCsvContacts(contacts);
+      setCsvStats({ valid: contacts.length, invalid, duplicates });
+    } catch (error) {
+      setCsvError(error instanceof Error ? error.message : "Could not read this CSV file.");
+    }
+  }
+
+  const importCsv = useMutation({
+    mutationFn: async () => {
+      if (!csvContacts.length) throw new Error("Choose a CSV file with valid Telegram IDs first.");
+      const response = await fetch("/api/admin/import-subscribers", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ contacts: csvContacts }),
+      });
+      const result = await response.json() as { imported?: number; alreadyExisting?: number; invalid?: number; error?: string };
+      if (!response.ok) throw new Error(result.error ?? "CSV import failed.");
+      return {
+        imported: result.imported ?? 0,
+        alreadyExisting: result.alreadyExisting ?? 0,
+        invalid: result.invalid ?? 0,
+      };
+    },
+    onSuccess: (result) => {
+      setCsvImportResult(result);
+      setAudience("imported");
+      setCsvContacts([]);
+      preview.reset();
+      qc.invalidateQueries({ queryKey: ["admin-overview"] });
+      qc.invalidateQueries({ queryKey: ["admin-broadcasts"] });
+    },
+  });
 
   const history = useQuery({
     queryKey: ["admin-broadcasts"],
@@ -458,6 +573,53 @@ function BroadcastTab() {
 
   return (
     <div className="space-y-8">
+      <div className="rounded-xl border border-border bg-card/40 p-5">
+        <div className="mb-3">
+          <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Import &amp; Broadcast Audience</h3>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Upload the old bot's CSV subscriber list. Lexora matches Telegram IDs, skips contacts already in the database, and adds new contacts to the imported audience. No balances, bonuses, trades, or referral history are imported.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm hover:bg-accent">
+            <Upload className="h-4 w-4" /> Choose CSV file
+            <input
+              type="file"
+              accept=".csv,text/csv"
+              disabled={importCsv.isPending}
+              className="sr-only"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                if (file) void selectCsvFile(file);
+                event.target.value = "";
+              }}
+            />
+          </label>
+          {csvFileName && <span className="max-w-[240px] truncate text-sm text-muted-foreground">{csvFileName}</span>}
+          {csvStats && (
+            <span className="text-sm text-muted-foreground">
+              {csvStats.valid.toLocaleString()} valid · {csvStats.duplicates.toLocaleString()} duplicates · {csvStats.invalid.toLocaleString()} invalid
+            </span>
+          )}
+          <button
+            type="button"
+            disabled={!csvContacts.length || importCsv.isPending}
+            onClick={() => importCsv.mutate()}
+            className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50"
+          >
+            <Upload className="h-4 w-4" />
+            {importCsv.isPending ? "Importing…" : "Import " + csvContacts.length.toLocaleString() + " contacts"}
+          </button>
+        </div>
+        {csvError && <p className="mt-3 text-sm text-destructive" role="alert">{csvError}</p>}
+        {importCsv.error && <p className="mt-3 text-sm text-destructive" role="alert">{(importCsv.error as Error).message}</p>}
+        {csvImportResult && (
+          <p className="mt-3 text-sm text-emerald-600" role="status">
+            Import complete: {csvImportResult.imported.toLocaleString()} added, {csvImportResult.alreadyExisting.toLocaleString()} already existed, {csvImportResult.invalid.toLocaleString()} invalid. The audience is now set to Imported contacts.
+          </p>
+        )}
+        <p className="mt-3 text-xs text-muted-foreground">CSV headers supported include telegram_id, tg_id, tg_user_id, chat_id, and user_id. Maximum 5,000 unique contacts per import; CSV file limit 5 MB.</p>
+      </div>
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="rounded-xl border border-border bg-card/40 p-5">
           <h3 className="mb-4 text-sm font-semibold uppercase tracking-wide text-muted-foreground">

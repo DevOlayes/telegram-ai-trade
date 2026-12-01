@@ -19,7 +19,7 @@ export const Route = createFileRoute("/api/admin/broadcast-create")({
         const body = typeof input.body === "string" ? input.body.trim() : "";
         const audience = typeof input.audience === "string" ? input.audience : "";
         const days = Math.max(1, Math.min(365, Number(input.days) || 7));
-        const allowed = ["all", "active", "inactive", "depositors", "withdrawers", "abandoned_withdrawals", "has_profit", "never_traded"];
+        const allowed = ["all", "active", "inactive", "depositors", "withdrawers", "abandoned_withdrawals", "has_profit", "never_traded", "imported"];
         if (!body || body.length > 4000) return Response.json({ error: "Message must be between 1 and 4000 characters" }, { status: 400 });
         if (!allowed.includes(audience)) return Response.json({ error: "Unsupported audience" }, { status: 400 });
         const buttons = Array.isArray(input.buttons) ? input.buttons.slice(0, 3).filter((b: any) =>

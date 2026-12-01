@@ -230,7 +230,7 @@ const broadcastInputSchema = z.object({
   body: z.string().min(1).max(4000),
   mediaId: z.string().default("none"),
   mediaPath: mediaPathSchema.optional(),
-  audience: z.enum(["all", "active", "inactive", "depositors", "withdrawers", "abandoned_withdrawals"]),
+  audience: z.enum(["all", "active", "inactive", "depositors", "withdrawers", "abandoned_withdrawals", "imported"]),
   days: z.number().int().min(1).max(365).optional(),
   buttons: z.array(z.object({ text: z.string().min(1).max(64), action: z.string().min(1).max(100) })).max(3).default([]),
 });
