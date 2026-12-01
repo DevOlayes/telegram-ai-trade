@@ -45,7 +45,7 @@ export const Route = createFileRoute("/api/miniapp/overview")({
 
         try {
           const { data: user, error: userError } = await db().from("users")
-            .select("id,first_name,referral_code,status").eq("telegram_id", telegramUser.id).maybeSingle();
+            .select("id,telegram_id,username,first_name,referral_code,status,created_at,bonus_claimed,bonus_amount,bonus_expires_at,bonus_expired_at,bonus_used").eq("telegram_id", telegramUser.id).maybeSingle();
           if (userError) throw userError;
           if (!user) return Response.json({ error: "Your LEXORA account was not found. Start the bot first, then reopen the Mini App." }, { status: 404 });
           if (user.status === "blocked") return Response.json({ error: "This LEXORA account is restricted." }, { status: 403 });
@@ -75,7 +75,19 @@ export const Route = createFileRoute("/api/miniapp/overview")({
           const sumRewards = rewards.reduce((sum: number, reward: { amount: number }) => sum + Number(reward.amount || 0), 0);
 
           return Response.json({
-            user: { firstName: user.first_name || telegramUser.first_name || "Trader", referralCode: user.referral_code },
+            user: {
+              firstName: user.first_name || telegramUser.first_name || "Trader",
+              referralCode: user.referral_code,
+              telegramId: Number(user.telegram_id),
+              username: user.username == null ? null : String(user.username),
+              status: String(user.status ?? "active"),
+              createdAt: String(user.created_at ?? ""),
+              bonusClaimed: Boolean(user.bonus_claimed),
+              bonusAmount: Number(user.bonus_amount ?? 0),
+              bonusExpiresAt: user.bonus_expires_at == null ? null : String(user.bonus_expires_at),
+              bonusExpiredAt: user.bonus_expired_at == null ? null : String(user.bonus_expired_at),
+              bonusUsed: Boolean(user.bonus_used),
+            },
             balance: balance.data ?? { balance: 0, bonus: 0, profit: 0, referral_balance: 0 },
             referrals: {
               invited: referrals.length,
