@@ -244,6 +244,7 @@ export async function homeScreen(u: LexoraUser) {
     )}\n📊 Trades:               ${count ?? 0}${creditExpiryNotice(u, b.bonus)}\n\n${LINE}\nOnly eligible profit can be considered for withdrawal; the promotional credit itself cannot be withdrawn. Trading results are synthetic.`,
 
     kb([
+      [{ text: "🚀 OPEN LEXORA APP", webApp: `${appUrl().replace(/\\/$/, "")}/app` }],
       [{ text: "📈 TRADING", data: "trade" }],
       [{ text: "💳 DEPOSIT", data: "deposit" }, { text: "💸 WITHDRAW", data: "wd" }],
       [{ text: "👥 INVITE & EARN", data: "invite" }],
