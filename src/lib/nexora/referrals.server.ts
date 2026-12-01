@@ -62,16 +62,24 @@ export async function qualifyReferral(referredUserId: string) {
       reward_amount: s.referral_reward,
     })
     .eq("id", ref.id);
-  await db().from("referral_rewards").insert({
-    user_id: ref.referrer_id,
-    referral_id: ref.id,
-    amount: s.referral_reward,
-  });
+  const { data: rewardRow, error: rewardError } = await db()
+    .from("referral_rewards")
+    .insert({ user_id: ref.referrer_id, referral_id: ref.id, amount: s.referral_reward })
+    .select("id")
+    .single();
+  if (rewardError) throw rewardError;
   await applyBalance(
     ref.referrer_id,
     { referral_balance: s.referral_reward },
     { kind: "referral_reward", amount: s.referral_reward, ref_id: ref.id },
   );
+  if (rewardRow?.id) {
+    const { error: rewardStatusError } = await db()
+      .from("referral_rewards")
+      .update({ status: "credited" })
+      .eq("id", rewardRow.id);
+    if (rewardStatusError) console.error("Could not mark referral reward as credited", rewardStatusError);
+  }
 
   const { data: referrer } = await db()
     .from("users")
@@ -103,16 +111,24 @@ export async function checkMilestones(userId: string) {
   for (const m of milestones ?? []) {
     if (stats.active < m.active_referrals || done.has(m.id)) continue;
     await db().from("user_milestones").insert({ user_id: userId, milestone_id: m.id });
-    await db().from("referral_rewards").insert({
-      user_id: userId,
-      kind: "milestone",
-      amount: m.reward_amount,
-    });
+    const { data: milestoneReward, error: milestoneRewardError } = await db()
+      .from("referral_rewards")
+      .insert({ user_id: userId, kind: "milestone", amount: m.reward_amount })
+      .select("id")
+      .single();
+    if (milestoneRewardError) throw milestoneRewardError;
     await applyBalance(
       userId,
       { referral_balance: m.reward_amount },
       { kind: "milestone_reward", amount: m.reward_amount },
     );
+    if (milestoneReward?.id) {
+      const { error: milestoneStatusError } = await db()
+        .from("referral_rewards")
+        .update({ status: "credited" })
+        .eq("id", milestoneReward.id);
+      if (milestoneStatusError) console.error("Could not mark milestone reward as credited", milestoneStatusError);
+    }
     const nextM = (milestones ?? []).find((x) => x.active_referrals > m.active_referrals);
     const { data: user } = await db()
       .from("users")
