@@ -1,17 +1,22 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "telegram-ai-trade",
-  "main": "dist/server/index.mjs",
+  "main": "./src/server.ts",
   "compatibility_date": "2026-10-22",
   "compatibility_flags": [
     "nodejs_compat"
   ],
   "workers_dev": true,
   "triggers": {
-    "crons": ["* * * * *"]
+    "crons": [
+      "* * * * *"
+    ]
   },
   "kv_namespaces": [
-    { "binding": "MEDIA", "id": "ce85639597944ec397ce20a945952be1" }
+    {
+      "binding": "MEDIA",
+      "id": "ce85639597944ec397ce20a945952be1"
+    }
   ],
   "d1_databases": [
     {
@@ -21,10 +26,6 @@
       "migrations_dir": "migrations"
     }
   ],
-  "assets": {
-    "directory": "./dist/client",
-    "binding": "ASSETS"
-  },
   "observability": {
     "enabled": true
   },
@@ -37,7 +38,10 @@
   },
   "previews": {
     "kv_namespaces": [
-      { "binding": "MEDIA", "id": "01a2eca89e3942f5a375c43a87ca3e42" }
+      {
+        "binding": "MEDIA",
+        "id": "01a2eca89e3942f5a375c43a87ca3e42"
+      }
     ],
     "d1_databases": [
       {
