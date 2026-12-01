@@ -218,6 +218,7 @@ async function welcomeScreen(u: LexoraUser, s: Settings) {
       s.welcome_bonus,
     )}\nFree to start — no deposit needed.\n\n${creditTerms(s)}`,
     kb([
+      [{ text: "🚀 OPEN LEXORA APP", webApp: `${appUrl().endsWith("/") ? appUrl().slice(0, -1) : appUrl()}/app` }],
       [{ text: `🎁 CLAIM ${usd(s.welcome_bonus)} BONUS`, data: "claim" }],
       [{ text: "ℹ️ HOW IT WORKS", data: "how" }],
     ]),
@@ -941,6 +942,7 @@ async function claimBonus(u: LexoraUser, s: Settings) {
       s.welcome_bonus,
     )}${creditExpiryNotice(u, s.welcome_bonus)}\n\n${LINE}\n${creditTerms(s)}`,
     kb([
+      [{ text: "🚀 OPEN LEXORA APP", webApp: `${appUrl().endsWith("/") ? appUrl().slice(0, -1) : appUrl()}/app` }],
       [{ text: "🚀 START TRADING", data: "newtrade" }],
       [{ text: "👥 INVITE & EARN", data: "invite" }],
     ]),
