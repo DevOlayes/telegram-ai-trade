@@ -68,7 +68,7 @@ export const Route = createFileRoute("/api/admin/import-subscribers")({
               referral_source: "csv_import",
               status: "active",
               bonus_amount: 0,
-              bonus_claimed: 0,
+              bonus_claimed: 1,
             }));
             const { error } = await db().from("users").insert(rows);
             if (error) throw new Error(error.message ?? "Could not save imported Telegram contacts.");

@@ -356,6 +356,7 @@ function AdminPage() {
 const AUDIENCE_OPTIONS = [
   { id: "abandoned_withdrawals", label: "Abandoned withdrawals" },
   { id: "all", label: "All users" },
+  { id: "imported", label: "Imported contacts" },
   { id: "has_profit", label: "Has withdrawable profit" },
   { id: "never_traded", label: "Never traded" },
   { id: "inactive", label: "Inactive (no trade in N days)" },
@@ -482,6 +483,31 @@ function BroadcastTab() {
     }
   }
 
+  const history = useQuery({
+    queryKey: ["admin-broadcasts"],
+    queryFn: () => listBroadcasts(),
+    retry: false,
+    refetchInterval: 15000,
+  });
+  function selectMedia(file: File) {
+    setUploadError("");
+    const isVideo = file.type === "video/mp4";
+    const sizeLimit = isVideo ? 49 * 1024 * 1024 : 10 * 1024 * 1024;
+    if (!["image/jpeg", "image/png", "image/webp", "video/mp4"].includes(file.type) || file.size > sizeLimit) {
+      setMediaFile(null);
+      setUploadError("Choose a JPG, PNG, or WebP image up to 10 MB, or an MP4 video smaller than 49 MB.");
+      return;
+    }
+    setMediaFile(file);
+  }
+
+  const preview = useMutation({
+    mutationFn: () =>
+      previewBroadcastAudience({
+        data: audience === "inactive" ? { audience: audience as never, days } : { audience: audience as never },
+      }),
+  });
+
   const importCsv = useMutation({
     mutationFn: async () => {
       if (!csvContacts.length) throw new Error("Choose a CSV file with valid Telegram IDs first.");
@@ -507,31 +533,6 @@ function BroadcastTab() {
       qc.invalidateQueries({ queryKey: ["admin-overview"] });
       qc.invalidateQueries({ queryKey: ["admin-broadcasts"] });
     },
-  });
-
-  const history = useQuery({
-    queryKey: ["admin-broadcasts"],
-    queryFn: () => listBroadcasts(),
-    retry: false,
-    refetchInterval: 15000,
-  });
-  function selectMedia(file: File) {
-    setUploadError("");
-    const isVideo = file.type === "video/mp4";
-    const sizeLimit = isVideo ? 49 * 1024 * 1024 : 10 * 1024 * 1024;
-    if (!["image/jpeg", "image/png", "image/webp", "video/mp4"].includes(file.type) || file.size > sizeLimit) {
-      setMediaFile(null);
-      setUploadError("Choose a JPG, PNG, or WebP image up to 10 MB, or an MP4 video smaller than 49 MB.");
-      return;
-    }
-    setMediaFile(file);
-  }
-
-  const preview = useMutation({
-    mutationFn: () =>
-      previewBroadcastAudience({
-        data: audience === "inactive" ? { audience: audience as never, days } : { audience: audience as never },
-      }),
   });
 
   const send = useMutation({
