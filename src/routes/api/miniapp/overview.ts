@@ -37,7 +37,7 @@ export const Route = createFileRoute("/api/miniapp/overview")({
         const verified = verify(typeof input.initData === "string" ? input.initData : "", token);
         if (!verified) return Response.json({ error: "Telegram session is invalid or expired. Reopen LEXORA from Telegram." }, { status: 401 });
         let telegramUser: { id?: number; first_name?: string };
-        try { telegramUser = JSON.parse(verified.user || "{}") as typeof telegramUser; }
+        try { telegramUser = JSON.parse(verified["user"] || "{}") as typeof telegramUser; }
         catch { return Response.json({ error: "Telegram user details are invalid." }, { status: 401 }); }
         if (!Number.isSafeInteger(telegramUser.id) || Number(telegramUser.id) <= 0) {
           return Response.json({ error: "Telegram account could not be verified." }, { status: 401 });
@@ -67,11 +67,11 @@ export const Route = createFileRoute("/api/miniapp/overview")({
 
           const referrals = referralsResult.data ?? [];
           const rewards = rewardsResult.data ?? [];
-          const reached = new Map((userMilestonesResult.data ?? []).map((row: { milestone_id: string; reached_at: string }) => [row.milestone_id, row.reached_at]));
+          const reached = new Map((userMilestonesResult.data ?? []).map((row: { milestone_id: string; reached_at: string }) => [row["milestone_id"], row["reached_at"]]));
           const trades = (tradesResult.data ?? []) as Array<Record<string, unknown>>;
-          const settled = trades.filter((trade) => trade.status === "settled");
-          const wins = settled.filter((trade) => trade.result === "win").length;
-          const losses = settled.filter((trade) => trade.result === "loss").length;
+          const settled = trades.filter((trade) => trade["status"] === "settled");
+          const wins = settled.filter((trade) => trade["result"] === "win").length;
+          const losses = settled.filter((trade) => trade["result"] === "loss").length;
           const sumRewards = rewards.reduce((sum: number, reward: { amount: number }) => sum + Number(reward.amount || 0), 0);
 
           return Response.json({
@@ -79,47 +79,47 @@ export const Route = createFileRoute("/api/miniapp/overview")({
             balance: balance.data ?? { balance: 0, bonus: 0, profit: 0, referral_balance: 0 },
             referrals: {
               invited: referrals.length,
-              active: referrals.filter((row: { status: string }) => row.status === "active").length,
-              rewards: rewards.filter((row: { kind: string }) => row.kind === "referral").reduce((sum: number, row: { amount: number }) => sum + Number(row.amount || 0), 0),
+              active: referrals.filter((row: { status: string }) => row["status"] === "active").length,
+              rewards: rewards.filter((row: { kind: string }) => row["kind"] === "referral").reduce((sum: number, row: { amount: number }) => sum + Number(row["amount"] || 0), 0),
               history: referrals.map((row: Record<string, unknown>) => ({
-                id: String(row.id), status: String(row.status ?? "pending"), rewardAmount: Number(row.reward_amount ?? 0),
-                createdAt: String(row.created_at ?? ""), qualifiedAt: row.qualified_at == null ? null : String(row.qualified_at),
+                id: String(row["id"]), status: String(row["status"] ?? "pending"), rewardAmount: Number(row["reward_amount"] ?? 0),
+                createdAt: String(row["created_at"] ?? ""), qualifiedAt: row["qualified_at"] == null ? null : String(row["qualified_at"]),
               })),
             },
             rewards: {
               history: rewards.map((row: Record<string, unknown>) => ({
-                id: String(row.id), kind: String(row.kind ?? "referral"), amount: Number(row.amount ?? 0),
-                status: String(row.status ?? "pending"), createdAt: String(row.created_at ?? ""),
+                id: String(row["id"]), kind: String(row["kind"] ?? "referral"), amount: Number(row["amount"] ?? 0),
+                status: String(row["status"] ?? "pending"), createdAt: String(row["created_at"] ?? ""),
               })),
               milestones: (milestonesResult.data ?? []).map((row: Record<string, unknown>) => ({
-                id: String(row.id), activeReferrals: Number(row.active_referrals ?? 0),
-                rewardAmount: Number(row.reward_amount ?? 0), reached: reached.has(String(row.id)),
-                reachedAt: reached.get(String(row.id)) ?? null,
+                id: String(row["id"]), activeReferrals: Number(row["active_referrals"] ?? 0),
+                rewardAmount: Number(row["reward_amount"] ?? 0), reached: reached.has(String(row["id"])),
+                reachedAt: reached.get(String(row["id"])) ?? null,
               })),
             },
-            tradeStats: { sampleSize: trades.length, wins, losses, netPnl: settled.reduce((sum, trade) => sum + Number(trade.pnl ?? 0), 0) },
+            tradeStats: { sampleSize: trades.length, wins, losses, netPnl: settled.reduce((sum, trade) => sum + Number(trade["pnl"] ?? 0), 0) },
             deposits: (depositsResult.data ?? []).map((row: Record<string, unknown>) => ({
-              id: String(row.id), amount: Number(row.amount ?? 0), uniqueAmount: Number(row.unique_amount ?? 0),
-              status: String(row.status ?? ""), txHash: row.tx_hash == null ? null : String(row.tx_hash),
-              createdAt: String(row.created_at ?? ""), creditedAt: row.credited_at == null ? null : String(row.credited_at),
+              id: String(row["id"]), amount: Number(row["amount"] ?? 0), uniqueAmount: Number(row["unique_amount"] ?? 0),
+              status: String(row["status"] ?? ""), txHash: row["tx_hash"] == null ? null : String(row["tx_hash"]),
+              createdAt: String(row["created_at"] ?? ""), creditedAt: row["credited_at"] == null ? null : String(row["credited_at"]),
             })),
             withdrawals: (withdrawalsResult.data ?? []).map((row: Record<string, unknown>) => ({
-              id: String(row.id), amount: Number(row.amount ?? 0), status: String(row.status ?? ""),
-              feeAmount: Number(row.service_fee_amount ?? 0), feeStatus: String(row.service_fee_status ?? ""),
-              createdAt: String(row.created_at ?? ""), updatedAt: String(row.updated_at ?? ""),
+              id: String(row["id"]), amount: Number(row["amount"] ?? 0), status: String(row["status"] ?? ""),
+              feeAmount: Number(row["service_fee_amount"] ?? 0), feeStatus: String(row["service_fee_status"] ?? ""),
+              createdAt: String(row["created_at"] ?? ""), updatedAt: String(row["updated_at"] ?? ""),
             })),
             transactions: (transactionsResult.data ?? []).map((row: Record<string, unknown>) => ({
-              id: String(row.id), kind: String(row.kind ?? ""), amount: Number(row.amount ?? 0),
-              balanceAfter: Number(row.balance_after ?? 0), note: row.note == null ? "" : String(row.note),
-              createdAt: String(row.created_at ?? ""),
+              id: String(row["id"]), kind: String(row["kind"] ?? ""), amount: Number(row["amount"] ?? 0),
+              balanceAfter: Number(row["balance_after"] ?? 0), note: row["note"] == null ? "" : String(row["note"]),
+              createdAt: String(row["created_at"] ?? ""),
             })),
             trades: trades.map((row) => ({
-              id: String(row.id), direction: String(row.direction ?? ""), symbol: String(row.symbol ?? ""),
-              amount: Number(row.amount ?? 0), entryPrice: Number(row.entry_price ?? 0), currentPrice: Number(row.current_price ?? 0),
-              pnl: row.pnl == null ? null : Number(row.pnl), status: String(row.status ?? ""),
-              result: row.result == null ? null : String(row.result), openedAt: String(row.opened_at ?? ""),
-              expiresAt: String(row.expires_at ?? ""), settledAt: row.settled_at == null ? null : String(row.settled_at),
-              durationMinutes: Number(row.duration_minutes ?? 0),
+              id: String(row["id"]), direction: String(row["direction"] ?? ""), symbol: String(row["symbol"] ?? ""),
+              amount: Number(row["amount"] ?? 0), entryPrice: Number(row["entry_price"] ?? 0), currentPrice: Number(row["current_price"] ?? 0),
+              pnl: row["pnl"] == null ? null : Number(row["pnl"]), status: String(row["status"] ?? ""),
+              result: row["result"] == null ? null : String(row["result"]), openedAt: String(row["opened_at"] ?? ""),
+              expiresAt: String(row["expires_at"] ?? ""), settledAt: row["settled_at"] == null ? null : String(row["settled_at"]),
+              durationMinutes: Number(row["duration_minutes"] ?? 0),
             })),
           }, { headers: { "Cache-Control": "no-store", Pragma: "no-cache" } });
         } catch (error) {
