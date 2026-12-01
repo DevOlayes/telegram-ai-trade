@@ -34,8 +34,7 @@
     "ASSET_HOST": "https://telegram-ai-trade.godwin2000vic.workers.dev",
     "TELEGRAM_BOT_USERNAME": "nexoraiaxbot",
     "ADMIN_USERNAME": "admin",
-    "ENABLE_SCHEDULED_TICK": "true",
-    "ENABLE_MINIAPP_SELFTEST": "true"
+    "ENABLE_SCHEDULED_TICK": "true"
   },
   "previews": {
     "kv_namespaces": [
