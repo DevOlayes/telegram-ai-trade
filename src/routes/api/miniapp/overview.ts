@@ -79,7 +79,7 @@ export const Route = createFileRoute("/api/miniapp/overview")({
             referrals: {
               invited: referrals.length,
               active: referrals.filter((row: { status: string }) => row.status === "active").length,
-              rewards: sumRewards,
+              rewards: rewards.filter((row: { kind: string }) => row.kind === "referral").reduce((sum: number, row: { amount: number }) => sum + Number(row.amount || 0), 0),
               history: referrals.map((row: Record<string, unknown>) => ({
                 id: String(row.id), status: String(row.status ?? "pending"), rewardAmount: Number(row.reward_amount ?? 0),
                 createdAt: String(row.created_at ?? ""), qualifiedAt: row.qualified_at == null ? null : String(row.qualified_at),
