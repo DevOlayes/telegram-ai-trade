@@ -61,12 +61,15 @@ export async function miniAppTrade(userId: string, input: { action?: string; pla
     const plan = readToken(String(input.token || ""), userId);
     if (!plan) throw new Error("This trade recommendation has expired. Generate a new one.");
     const amount = Number(input.amount);
-    if (!Number.isFinite(amount) || amount < 1 || Math.round(amount * 100) !== amount * 100) throw new Error("Enter a valid trade amount of at least $1.00.");
+    if (!Number.isFinite(amount) || toCents(amount) < 100) throw new Error("Enter a valid trade amount of at least $1.00.");
     const settings = await getSettings();
     const balance = await getBalance(userId);
     if (toCents(amount) > toCents(balance.balance)) throw new Error("Your available cash balance has changed. Refresh and try again.");
     const maxStake = Number((settings as unknown as { max_stake?: number }).max_stake ?? 500);
     if (toCents(amount) > toCents(maxStake)) throw new Error("The maximum amount per trade is " + maxStake.toFixed(2) + " USDT.");
+    const { data: duplicate, error: duplicateError } = await db().from("trades").select("id").eq("user_id", userId).eq("status", "active").gte("opened_at", new Date(Date.now() - 15000).toISOString()).limit(1);
+    if (duplicateError) throw duplicateError;
+    if (duplicate?.length) throw new Error("A trade was just opened on your account. Refresh Activity before starting another.");
     const factor = settings.risk_profiles[RISK] ?? 0.25;
     const sized = sizeTrade(amount, 1, plan.confidence, settings);
     const leverage = factor >= 0.4 ? 10 : factor >= 0.2 ? 5 : 2;
