@@ -19,6 +19,7 @@ import { Route as ApiMiniappOverviewRouteImport } from './routes/api/miniapp/ove
 import { Route as ApiMiniappClaimBonusRouteImport } from './routes/api/miniapp/claim-bonus'
 import { Route as ApiMiniappDepositRouteImport } from './routes/api/miniapp/deposit'
 import { Route as ApiMiniappWithdrawRouteImport } from './routes/api/miniapp/withdraw'
+import { Route as ApiMiniappTradeRouteImport } from './routes/api/miniapp/trade'
 import { Route as AdminAnalyticsRouteImport } from './routes/admin.analytics'
 import { Route as ApiAdminBroadcastCreateRouteImport } from './routes/api/admin/broadcast-create'
 import { Route as ApiAdminBroadcastUploadRouteImport } from './routes/api/admin/broadcast-upload'
@@ -77,6 +78,11 @@ const ApiMiniappDepositRoute = ApiMiniappDepositRouteImport.update({
 const ApiMiniappWithdrawRoute = ApiMiniappWithdrawRouteImport.update({
   id: '/api/miniapp/withdraw',
   path: '/api/miniapp/withdraw',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiMiniappTradeRoute = ApiMiniappTradeRouteImport.update({
+  id: '/api/miniapp/trade',
+  path: '/api/miniapp/trade',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminAnalyticsRoute = AdminAnalyticsRouteImport.update({
@@ -147,6 +153,7 @@ export interface FileRoutesByFullPath {
   '/api/miniapp/claim-bonus': typeof ApiMiniappClaimBonusRoute
   '/api/miniapp/deposit': typeof ApiMiniappDepositRoute
   '/api/miniapp/withdraw': typeof ApiMiniappWithdrawRoute
+  '/api/miniapp/trade': typeof ApiMiniappTradeRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -200,6 +207,7 @@ export interface FileRouteTypes {
     | '/api/miniapp/claim-bonus'
     | '/api/miniapp/deposit'
     | '/api/miniapp/withdraw'
+    | '/api/miniapp/trade'
     | '/'
     | '/admin'
     | '/auth'
@@ -258,6 +266,7 @@ export interface RootRouteChildren {
   ApiMiniappClaimBonusRoute: typeof ApiMiniappClaimBonusRoute
   ApiMiniappDepositRoute: typeof ApiMiniappDepositRoute
   ApiMiniappWithdrawRoute: typeof ApiMiniappWithdrawRoute
+  ApiMiniappTradeRoute: typeof ApiMiniappTradeRoute
   IndexRoute: typeof IndexRoute
   AdminRoute: typeof AdminRouteWithChildren
   AuthRoute: typeof AuthRoute
