@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - rebuild/independent-backend-plan
+      - main
   pull_request:
     branches:
       - main
@@ -46,6 +47,7 @@ jobs:
         run: >-
           bunx eslint . --rule 'prettier/prettier: off' --rule '@typescript-eslint/no-explicit-any: off'
       - name: Smoke test preview security routes
+        if: github.event_name == 'pull_request' || github.ref == 'refs/heads/rebuild/independent-backend-plan'
         run: |
           base="https://telegram-ai-trade-preview-telegram-ai-trade.godwin2000vic.workers.dev"
           curl -fsS --retry 30 --retry-delay 2 --retry-all-errors "$base/auth" >/dev/null
