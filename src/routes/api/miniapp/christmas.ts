@@ -61,13 +61,16 @@ async function getCampaignState(userId: string) {
     eligible:tradeDays.length>=m.days,progress:Math.min(tradeDays.length,m.days),target:m.days,
   });
   const today = new Date().toISOString().slice(0,10);
-  const todayEligible = tradeDays.includes(today);
-  add({
-    key:`daily-${today}`,title:"Today's Christmas mission",
-    description:"Complete at least one settled trade today. One daily reward is available; extra trades do not increase this reward.",
-    poolKey:"daily_missions",amount:DAILY_REWARD,rewardType:"bonus",
-    eligible:todayEligible,progress:todayEligible?1:0,target:1,
-  });
+  const missionDays = [...new Set([...tradeDays,today])].sort();
+  for (const day of missionDays) {
+    const eligible = tradeDays.includes(day);
+    add({
+      key:`daily-${day}`,title:day===today?"Today's Christmas mission":`Daily mission · ${day}`,
+      description:"Complete at least one settled trade on this day. One daily reward is available; extra trades do not increase this reward.",
+      poolKey:"daily_missions",amount:DAILY_REWARD,rewardType:"bonus",
+      eligible,progress:eligible?1:0,target:1,
+    });
+  }
   add({
     key:"first-deposit",title:"First verified deposit",
     description:"Optional mission: your first-ever confirmed USDT deposit of at least $10 during the campaign unlocks a promotional reward. Depositing is not required for other missions.",
