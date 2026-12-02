@@ -53,7 +53,7 @@ export const Route = createFileRoute("/api/miniapp/overview")({
           const paymentSettings = await getSettings();
           const [balance, tradesResult, referralsResult, rewardsResult, depositsResult, withdrawalsResult, transactionsResult, milestonesResult, userMilestonesResult] = await Promise.all([
             db().from("balances").select("balance,bonus,profit,referral_balance").eq("user_id", user.id).maybeSingle(),
-            db().from("trades").select("id,symbol,direction,amount,entry_price,current_price,pnl,status,result,opened_at,expires_at,settled_at,duration_minutes").eq("user_id", user.id).order("opened_at", { ascending: false }).limit(50),
+            db().from("trades").select("id,symbol,direction,amount,entry_price,current_price,take_profit,stop_loss,potential_profit,potential_loss,pnl,status,result,opened_at,expires_at,settled_at,duration_minutes").eq("user_id", user.id).order("opened_at", { ascending: false }).limit(50),
             db().from("referrals").select("id,status,reward_amount,created_at,qualified_at").eq("referrer_id", user.id).order("created_at", { ascending: false }).limit(100),
             db().from("referral_rewards").select("id,kind,amount,status,created_at").eq("user_id", user.id).order("created_at", { ascending: false }).limit(100),
             db().from("deposits").select("id,amount,unique_amount,wallet_address,status,tx_hash,created_at,credited_at").eq("user_id", user.id).order("created_at", { ascending: false }).limit(10),
@@ -129,7 +129,7 @@ export const Route = createFileRoute("/api/miniapp/overview")({
             })),
             trades: trades.map((row) => ({
               id: String(row["id"]), direction: String(row["direction"] ?? ""), symbol: String(row["symbol"] ?? ""),
-              amount: Number(row["amount"] ?? 0), entryPrice: Number(row["entry_price"] ?? 0), currentPrice: Number(row["current_price"] ?? 0),
+              amount: Number(row["amount"] ?? 0), entryPrice: Number(row["entry_price"] ?? 0), currentPrice: Number(row["current_price"] ?? 0), takeProfit: Number(row["take_profit"] ?? 0), stopLoss: Number(row["stop_loss"] ?? 0), potentialProfit: Number(row["potential_profit"] ?? 0), potentialLoss: Number(row["potential_loss"] ?? 0),
               pnl: row["pnl"] == null ? null : Number(row["pnl"]), status: String(row["status"] ?? ""),
               result: row["result"] == null ? null : String(row["result"]), openedAt: String(row["opened_at"] ?? ""),
               expiresAt: String(row["expires_at"] ?? ""), settledAt: row["settled_at"] == null ? null : String(row["settled_at"]),
