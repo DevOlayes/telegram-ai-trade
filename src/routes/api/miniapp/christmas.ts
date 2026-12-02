@@ -79,7 +79,7 @@ async function getCampaignState(userId: string) {
   });
   const poolRows = (poolsResult.data ?? []) as Array<Record<string,unknown>>;
   const userTrades = trades.length;
-  const allByUser = new Map<string,{days:Set<string>;trades:number}>();
+  const allByUser = new Map<string,{days:Set<string>;trades:number;firstDay:string}>();
   for (const t of allTradesResult.data ?? []) {
     const id=String(t.user_id),day=String(t.settled_at ?? "").slice(0,10);
     if(!allByUser.has(id))allByUser.set(id,{days:new Set(),trades:0});
@@ -91,7 +91,7 @@ async function getCampaignState(userId: string) {
   const userRows=ids.length?(await db().from("users").select("id,first_name,username").in("id",ids)).data??[]:[];
   const labels=new Map(userRows.map((u:Record<string,unknown>)=>[String(u["id"]),String(u["username"]?("@"+u["username"]):u["first_name"]||"LEXORA Trader")]));
   const leaderboard=ranked.map((r,i)=>({rank:i+1,label:labels.get(r.id)??"LEXORA Trader",tradingDays:r.days,settledTrades:r.trades,isYou:r.id===userId}));
-  const youRank=ranked.findIndex(r=>r.id===userId);
+  const youRank=allRanked.findIndex(r=>r.id===userId);
   const poolTotals=poolRows.reduce<{budget:number;awarded:number}>((acc,p)=>{acc.budget+=Number(p["budget"]??0);acc.awarded+=Number(p["awarded"]??0);return acc;},{budget:0,awarded:0});
   const now=Date.now();
   return {
