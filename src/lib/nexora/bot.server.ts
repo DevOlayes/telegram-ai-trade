@@ -31,6 +31,7 @@ import {
 import { SHARE_CAPTION } from "./copy";
 import { IMG } from "./images.server";
 import { qualifyReferral, referralStats } from "./referrals.server";
+import { claimMiniAppBonus } from "./miniapp-finance.server";
 import {
   answerCallback,
   deleteMessage,
@@ -916,39 +917,20 @@ async function historyScreen(u: LexoraUser) {
 /* ------------------------------ routing ------------------------------ */
 
 async function claimBonus(u: LexoraUser, s: Settings) {
-  const now = new Date();
-  const expiresAt = new Date(now.getTime() + 48 * 3600000).toISOString();
-  const { data: claimed, error } = await db()
-    .from("users")
-    .update({
-      bonus_claimed: true,
-      bonus_claimed_at: now.toISOString(),
-      bonus_expires_at: expiresAt,
-      bonus_amount: s.welcome_bonus,
-    })
-    .eq("id", u.id)
-    .eq("bonus_claimed", false)
-    .select("id")
-    .maybeSingle();
-  if (error) throw error;
-  if (!claimed) return homeScreen(u);
-  await Promise.all([
-    applyBalance(
-      u.id,
-      { balance: s.welcome_bonus, bonus: s.welcome_bonus },
-      { kind: "welcome_bonus", amount: s.welcome_bonus },
-    ),
-    track(u.id, "bonus_claimed", { amount: s.welcome_bonus }),
-  ]);
+  const result = await claimMiniAppBonus(u.id);
+  if (!result.claimed) return homeScreen(u);
   u.bonus_claimed = true;
-  u.bonus_expires_at = expiresAt;
+  u.bonus_expires_at = result.expiresAt ?? null;
   await renderScreen(
     u,
-    `🎉 CONGRATULATIONS!\n\nYour ${usd(
-      s.welcome_bonus,
-    )} welcome bonus has been added.\n\n💰 Balance: ${usd(
-      s.welcome_bonus,
-    )}${creditExpiryNotice(u, s.welcome_bonus)}\n\n${LINE}\n${creditTerms(s)}`,
+    `🎉 CONGRATULATIONS!
+
+Your ${usd(result.amount)} welcome bonus has been added.
+
+💰 Balance: ${usd(result.amount)}${creditExpiryNotice(u, result.amount)}
+
+${LINE}
+${creditTerms(s)}`,
     kb([
       [{ text: "🚀 OPEN LEXORA APP", webApp: `${appUrl().endsWith("/") ? appUrl().slice(0, -1) : appUrl()}/app` }],
       [{ text: "🚀 START TRADING", data: "newtrade" }],
