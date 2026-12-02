@@ -14,8 +14,8 @@ export const Route = createFileRoute("/api/miniapp/withdraw")({
         try {
           const result = await miniAppWithdrawal(auth.user.id, {
             action: typeof input.action === "string" ? input.action : "create",
-            address: typeof input.address === "string" ? input.address : undefined,
-            withdrawalId: typeof input.withdrawalId === "string" ? input.withdrawalId : undefined,
+            ...(typeof input.address === "string" ? { address: input.address } : {}),
+            ...(typeof input.withdrawalId === "string" ? { withdrawalId: input.withdrawalId } : {}),
           });
           return Response.json({ ok: true, ...result });
         } catch (error) {
