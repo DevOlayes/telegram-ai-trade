@@ -55,11 +55,15 @@ export async function miniAppTrade(userId: string, input: { action?: string; pla
     const factor = settings.risk_profiles[RISK] ?? 0.25;
     const recommendation = sizeTrade(Number(balance.balance), factor, plan.confidence, settings);
     await track(userId, "ai_recommendation", { ...plan, source: "miniapp" });
-    return { plan, recommendedAmount: recommendation.amount, balance: Number(balance.balance), token: makeToken({ userId, expires: Date.now() + 10 * 60_000, plan }) };
+    const preview = sizeTrade(recommendation.amount, 1, plan.confidence, settings);
+    const maxStake = Number((settings as unknown as { max_stake?: number }).max_stake ?? 500);
+    return { plan, recommendedAmount: recommendation.amount, recommendedPotentialProfit: preview.potential_profit, recommendedPotentialLoss: preview.potential_loss, maxStake, balance: Number(balance.balance), token: makeToken({ userId, expires: Date.now() + 10 * 60_000, plan }) };
   }
   if (action === "execute") {
     const plan = readToken(String(input.token || ""), userId);
     if (!plan) throw new Error("This trade recommendation has expired. Generate a new one.");
+    const gate = await shareGate(userId);
+    if (gate.locked) throw new Error("Trading access has expired. Complete the two-platform share requirement to continue.");
     const amount = Number(input.amount);
     if (!Number.isFinite(amount) || toCents(amount) < 100) throw new Error("Enter a valid trade amount of at least $1.00.");
     const settings = await getSettings();
