@@ -31,6 +31,8 @@ import {
   setUserStatus,
   setWithdrawalStatus,
   updateSetting,
+  getChristmasAdmin,
+  awardChristmasCashPrize,
 } from "@/lib/nexora/admin.functions";
 import { adminLogout } from "@/lib/nexora/admin.functions";
 
@@ -55,6 +57,7 @@ const TABS = [
   { id: "deposits", label: "Deposits", icon: Landmark },
   { id: "withdrawals", label: "Withdrawals", icon: Wallet },
   { id: "referrals", label: "Referrals", icon: TrendingUp },
+  { id: "christmas", label: "Christmas", icon: Gift },
   { id: "broadcast", label: "Broadcast", icon: Megaphone },
   { id: "settings", label: "Settings", icon: Settings },
 ] as const;
@@ -65,6 +68,9 @@ const money = (v: unknown) => `$${Number(v ?? 0).toFixed(2)}`;
 function AdminPage() {
   const [tab, setTab] = useState<Tab>("users");
   const [query, setQuery] = useState("");
+  const [prizeUserId, setPrizeUserId] = useState("");
+  const [prizePoolKey, setPrizePoolKey] = useState<"leaderboard" | "grand_prizes">("leaderboard");
+  const [prizeAmount, setPrizeAmount] = useState("10");
   const qc = useQueryClient();
   const { data, isLoading, error, isFetching, dataUpdatedAt } = useQuery({
     queryKey: ["admin-overview"],
@@ -74,6 +80,8 @@ function AdminPage() {
   });
 
   const refresh = () => qc.invalidateQueries({ queryKey: ["admin-overview"] });
+  const christmasAdmin = useQuery({ queryKey: ["christmas-admin"], queryFn: () => getChristmasAdmin(), enabled: tab === "christmas", refetchInterval: 30000 });
+  const prizeMutation = useMutation({ mutationFn: (v: { userId: string; poolKey: "leaderboard" | "grand_prizes"; amount: number }) => awardChristmasCashPrize({ data: v }), onSuccess: async () => { await qc.invalidateQueries({ queryKey: ["christmas-admin"] }); await refresh(); } });
   const wdMutation = useMutation({
     mutationFn: (v: { id: string; status: "pending" | "paid" | "rejected" }) =>
       setWithdrawalStatus({ data: v }),
@@ -332,7 +340,62 @@ function AdminPage() {
         </Table>
       )}
 
-      {tab === "broadcast" && <BroadcastTab />}
+      {tab === "christmas" && (
+        <div className="space-y-6">
+          <section className="grid grid-cols-1 gap-3 md:grid-cols-3">
+            {(christmasAdmin.data?.pools ?? []).map((pool: {pool_key:string;label:string;reward_type:string;budget:number;awarded:number}) => (
+              <div key={pool.pool_key} className="rounded-xl border border-border bg-card p-4">
+                <p className="text-xs text-muted-foreground">{pool.label}</p>
+                <p className="mt-2 text-2xl font-semibold">{money(pool.budget)}</p>
+                <p className="mt-1 text-xs text-muted-foreground">{money(pool.awarded)} awarded · {money(Math.max(0,pool.budget-pool.awarded))} remaining</p>
+                <Badge tone={pool.reward_type === "cash" ? "warn" : "ok"}>{pool.reward_type === "cash" ? "Cash pool" : "Promotional credit"}</Badge>
+              </div>
+            ))}
+          </section>
+          <section className="max-w-2xl rounded-xl border border-border bg-card p-5">
+            <h2 className="text-lg font-semibold">Award a Christmas cash prize</h2>
+            <p className="mt-1 text-sm text-muted-foreground">This credits the selected user's withdrawable profit balance. It does not send an on-chain transfer; the user requests withdrawal through the normal process.</p>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              <label className="text-sm">Recipient
+                <select value={prizeUserId} onChange={e=>setPrizeUserId(e.target.value)} className="mt-1 w-full rounded-lg border border-border bg-background p-2">
+                  <option value="">Choose a recent user</option>
+                  {data!.users.map(u=><option key={u.id} value={u.id}>{u.username?("@"+u.username):String(u.telegram_id)} · {u.telegram_id}</option>)}
+                </select>
+              </label>
+              <label className="text-sm">Prize pool
+                <select value={prizePoolKey} onChange={e=>setPrizePoolKey(e.target.value as "leaderboard"|"grand_prizes")} className="mt-1 w-full rounded-lg border border-border bg-background p-2">
+                  <option value="leaderboard">Leaderboard · $1,500</option>
+                  <option value="grand_prizes">Grand prizes · $1,000</option>
+                </select>
+              </label>
+              <label className="text-sm">Amount (USDT)
+                <input type="number" min="0.01" max="1500" step="0.01" value={prizeAmount} onChange={e=>setPrizeAmount(e.target.value)} className="mt-1 w-full rounded-lg border border-border bg-background p-2"/>
+              </label>
+            </div>
+            <button disabled={!prizeUserId||!Number.isFinite(Number(prizeAmount))||Number(prizeAmount)<=0||Number(prizeAmount)>1500||prizeMutation.isPending} onClick={()=>prizeMutation.mutate({userId:prizeUserId,poolKey:prizePoolKey,amount:Number(prizeAmount)})} className="mt-4 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50">{prizeMutation.isPending?"Crediting…":"Credit cash prize"}</button>
+            {prizeMutation.error&&<p className="mt-3 text-sm text-destructive">{(prizeMutation.error as Error).message}</p>}
+            {prizeMutation.isSuccess&&<p className="mt-3 text-sm text-emerald-600">Prize credited and recorded in the campaign ledger.</p>}
+          </section>
+          <section className="rounded-xl border border-border bg-card p-5">
+            <h2 className="text-lg font-semibold">Recent Christmas rewards</h2>
+            <div className="mt-3 overflow-x-auto">
+              <Table head={["Recipient","Reward","Pool","Type","Amount","Date"]}>
+                {(christmasAdmin.data?.claims ?? []).map((claim: {id:string;user:{label:string;telegramId:number};reward_key:string;pool_key:string;reward_type:string;amount:number;created_at:string})=>(
+                  <tr key={claim.id} className="border-t border-border">
+                    <Td>{claim.user.label} · {claim.user.telegramId||"—"}</Td>
+                    <Td>{claim.reward_key}</Td><Td>{claim.pool_key.replaceAll("_"," ")}</Td>
+                    <Td>{claim.reward_type}</Td><Td className="tabular-nums">{money(claim.amount)}</Td>
+                    <Td>{new Date(claim.created_at).toLocaleString()}</Td>
+                  </tr>
+                ))}
+              </Table>
+            </div>
+            {!christmasAdmin.data?.claims?.length&&<p className="mt-4 text-sm text-muted-foreground">No Christmas rewards have been credited yet.</p>}
+          </section>
+        </div>
+      )}
+
+      {tab === "broadcast" && <BroadcastTab />
 
       {tab === "settings" && (
         <div className="space-y-3">
