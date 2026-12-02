@@ -451,3 +451,59 @@ export const getRealMoneyReport = createServerFn({ method: "GET" })
 
     return { rows, totals };
   });
+
+export const getChristmasAdmin = createServerFn({ method: "GET" })
+  .middleware([requireAdminAuth])
+  .handler(async ({ context }) => {
+    await assertAdmin(context as never);
+    const { db } = await import("@/lib/nexora/core.server");
+    const [pools, claims] = await Promise.all([
+      db().from("christmas_reward_pools").select("pool_key,label,reward_type,budget,awarded").order("pool_key"),
+      db().from("christmas_reward_claims").select("id,user_id,reward_key,pool_key,amount,reward_type,status,created_at").order("created_at", { ascending: false }).limit(100),
+    ]);
+    if (pools.error || claims.error) throw new Error("Could not load Christmas campaign records.");
+    const userIds = [...new Set((claims.data ?? []).map((r: Record<string,unknown>) => String(r["user_id"])))];
+    const users = userIds.length ? await db().from("users").select("id,telegram_id,username,first_name").in("id", userIds) : { data: [] };
+    const userMap = new Map((users.data ?? []).map((u: Record<string,unknown>) => [String(u["id"]), {
+      telegramId: Number(u["telegram_id"]), label: u["username"] ? "@"+String(u["username"]) : String(u["first_name"] ?? "LEXORA Trader"),
+    }]));
+    return {
+      pools: pools.data ?? [],
+      claims: (claims.data ?? []).map((r: Record<string,unknown>) => ({
+        ...r, user: userMap.get(String(r["user_id"])) ?? { telegramId: 0, label: "Unknown user" },
+      })),
+    };
+  });
+
+export const awardChristmasCashPrize = createServerFn({ method: "POST" })
+  .middleware([requireAdminAuth])
+  .inputValidator((input: unknown) => z.object({
+    userId: z.string().uuid(),
+    poolKey: z.enum(["leaderboard", "grand_prizes"]),
+    amount: z.number().positive().max(1500),
+  }).parse(input))
+  .handler(async ({ context, data }) => {
+    await assertAdmin(context as never);
+    const { db, usd } = await import("@/lib/nexora/core.server");
+    const { data: user } = await db().from("users").select("id,telegram_id,status").eq("id", data.userId).maybeSingle();
+    if (!user || user.status === "blocked") throw new Error("The selected user is unavailable or restricted.");
+    const pool = await db().from("christmas_reward_pools").select("pool_key,budget,awarded,reward_type").eq("pool_key", data.poolKey).maybeSingle();
+    if (!pool.data || pool.data.reward_type !== "cash") throw new Error("The selected cash prize pool is unavailable.");
+    const rewardKey = "admin-cash-" + crypto.randomUUID();
+    const claim = await db().claimChristmasRewardAtomic({
+      id: crypto.randomUUID(), campaignKey: "christmas-fever-2026", userId: data.userId,
+      rewardKey, poolKey: data.poolKey, amount: data.amount, rewardType: "cash",
+    });
+    if (!claim) throw new Error("The prize exceeds the remaining pool budget or could not be credited.");
+    await db().from("admin_actions").insert({
+      admin_id: (context as { userId?: string }).userId ?? null,
+      action: "christmas_cash_prize",
+      target: data.userId,
+      payload: { poolKey: data.poolKey, amount: data.amount, claimId: claim["id"] } as object,
+    });
+    const { sendMessage } = await import("@/lib/nexora/telegram.server");
+    await sendMessage(Number(user.telegram_id),
+      "🎄 CHRISTMAS FEVER — CASH PRIZE\n\nLEXORA has credited " + usd(data.amount) +
+      " to your withdrawable profit balance. You can view it in your Wallet and request withdrawal under the normal withdrawal rules.");
+    return { ok: true, claimId: String(claim["id"]) };
+  });
