@@ -46,7 +46,6 @@ jobs:
           retention-days: 1
       - name: Apply pending production D1 migrations
         run: bunx wrangler d1 migrations apply telegram-ai-trade --remote
-        continue-on-error: true
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: "459a45d4f74448c2fccbb241e5e96940"
