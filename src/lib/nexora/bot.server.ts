@@ -31,7 +31,6 @@ import {
 import { SHARE_CAPTION } from "./copy";
 import { IMG } from "./images.server";
 import { qualifyReferral, referralStats } from "./referrals.server";
-import { claimMiniAppBonus } from "./miniapp-finance.server";
 import {
   answerCallback,
   deleteMessage,
