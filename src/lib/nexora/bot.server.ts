@@ -214,12 +214,20 @@ async function confirmShare(u: LexoraUser, platform?: string) {
 async function welcomeScreen(u: LexoraUser, s: Settings) {
   await renderScreen(
     u,
-    `🤖 LEXORA\nAI trading, inside Telegram.\n\n${LINE}\n\nOur AI studies the market and picks the trade.\nYou only choose how much to put in.\n\n🎁 Welcome bonus: ${usd(
-      s.welcome_bonus,
-    )}\nFree to start — no deposit needed.\n\n${creditTerms(s)}`,
+    `🤖 LEXORA
+AI trading, inside Telegram.
+
+${LINE}
+
+Our AI studies the market and picks the trade.
+You only choose how much to put in.
+
+Your account and any eligible welcome reward are available inside the LEXORA Mini App.
+Open the app to view your account and manage your activity.
+
+${creditTerms(s)}`,
     kb([
       [{ text: "🚀 OPEN LEXORA APP", webApp: `${appUrl().endsWith("/") ? appUrl().slice(0, -1) : appUrl()}/app` }],
-      [{ text: `🎁 CLAIM ${usd(s.welcome_bonus)} BONUS`, data: "claim" }],
       [{ text: "ℹ️ HOW IT WORKS", data: "how" }],
     ]),
     { photo: IMG.welcome() },
