@@ -509,6 +509,61 @@ export function d1Db() {
       if (!row) throw new Error("Balance row missing after atomic update");
       return row;
     },
+    async claimChristmasRewardAtomic(input: {
+      id: string;
+      campaignKey: string;
+      userId: string;
+      rewardKey: string;
+      poolKey: string;
+      amount: number;
+      rewardType: "bonus" | "cash";
+    }) {
+      const createdAt = new Date().toISOString();
+      const balanceDelta = input.rewardType === "bonus"
+        ? { balance: input.amount, bonus: input.amount, profit: 0 }
+        : { balance: input.amount, bonus: 0, profit: input.amount };
+      const statements = [
+        sqlDb.prepare(`INSERT INTO christmas_reward_claims
+          (id,campaign_key,user_id,reward_key,pool_key,amount,reward_type,status,created_at)
+          SELECT ?,?,?,?,?,?,?, 'credited', ?
+          WHERE EXISTS (
+            SELECT 1 FROM christmas_reward_pools
+            WHERE pool_key = ? AND reward_type = ? AND awarded + ? <= budget
+          )
+          AND NOT EXISTS (
+            SELECT 1 FROM christmas_reward_claims
+            WHERE campaign_key = ? AND user_id = ? AND reward_key = ?
+          )`).bind(
+            input.id,input.campaignKey,input.userId,input.rewardKey,input.poolKey,input.amount,input.rewardType,createdAt,
+            input.poolKey,input.rewardType,input.amount,input.campaignKey,input.userId,input.rewardKey,
+          ),
+        sqlDb.prepare(`UPDATE christmas_reward_pools SET awarded = ROUND(awarded + ?, 2)
+          WHERE pool_key = ? AND EXISTS (SELECT 1 FROM christmas_reward_claims WHERE id = ?)`).bind(
+            input.amount,input.poolKey,input.id,
+          ),
+        sqlDb.prepare(`INSERT INTO balances (user_id)
+          SELECT user_id FROM christmas_reward_claims WHERE id = ?
+          ON CONFLICT(user_id) DO NOTHING`).bind(input.id),
+        sqlDb.prepare(`UPDATE balances
+          SET balance = ROUND(balance + ?, 2), bonus = ROUND(bonus + ?, 2),
+              profit = ROUND(profit + ?, 2), updated_at = ?
+          WHERE user_id = ? AND EXISTS (SELECT 1 FROM christmas_reward_claims WHERE id = ?)`).bind(
+            balanceDelta.balance,balanceDelta.bonus,balanceDelta.profit,createdAt,input.userId,input.id,
+          ),
+        sqlDb.prepare(`INSERT INTO transactions (user_id,kind,amount,balance_after,ref_id,note)
+          SELECT ?, ?, ?, balance, ?, ?
+          FROM balances WHERE user_id = ? AND EXISTS (SELECT 1 FROM christmas_reward_claims WHERE id = ?)`).bind(
+            input.userId,
+            input.rewardType === "bonus" ? "christmas_bonus" : "christmas_cash_reward",
+            input.amount,input.id,`Christmas Fever reward: ${input.rewardKey}`,input.userId,input.id,
+          ),
+      ];
+      const results = await sqlDb.batch(statements);
+      if (results.some((result) => result.success === false)) throw new Error("Christmas reward claim failed");
+      return sqlDb.prepare(
+        "SELECT id,campaign_key,user_id,reward_key,pool_key,amount,reward_type,status,created_at FROM christmas_reward_claims WHERE id = ?",
+      ).bind(input.id).first<Record<string, unknown>>();
+    },
     rpc: async (name: string, args: Record<string, unknown> = {}) => {
       try {
         if (name !== "expire_promotional_credit") throw new Error(`Unsupported D1 RPC: ${name}`);
