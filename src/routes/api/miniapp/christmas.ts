@@ -82,11 +82,12 @@ async function getCampaignState(userId: string) {
   const allByUser = new Map<string,{days:Set<string>;trades:number;firstDay:string}>();
   for (const t of allTradesResult.data ?? []) {
     const id=String(t.user_id),day=String(t.settled_at ?? "").slice(0,10);
-    if(!allByUser.has(id))allByUser.set(id,{days:new Set(),trades:0});
-    const row=allByUser.get(id)!;row.days.add(day);row.trades++;
+    if(!allByUser.has(id))allByUser.set(id,{days:new Set(),trades:0,firstDay:day});
+    const row=allByUser.get(id)!;row.days.add(day);row.trades++;if(day<row.firstDay)row.firstDay=day;
   }
-  const ranked = [...allByUser.entries()].map(([id,v])=>({id,days:v.days.size,trades:v.trades}))
-    .sort((a,b)=>b.days-a.days||b.trades-a.trades).slice(0,10);
+  const allRanked = [...allByUser.entries()].map(([id,v])=>({id,days:v.days.size,trades:v.trades,firstDay:v.firstDay}))
+    .sort((a,b)=>b.days-a.days||a.firstDay.localeCompare(b.firstDay)||a.id.localeCompare(b.id));
+  const ranked = allRanked.slice(0,10);
   const ids=ranked.map(r=>r.id);
   const userRows=ids.length?(await db().from("users").select("id,first_name,username").in("id",ids)).data??[]:[];
   const labels=new Map(userRows.map((u:Record<string,unknown>)=>[String(u["id"]),String(u["username"]?("@"+u["username"]):u["first_name"]||"LEXORA Trader")]));
