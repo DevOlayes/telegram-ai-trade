@@ -509,6 +509,63 @@ export function d1Db() {
       if (!row) throw new Error("Balance row missing after atomic update");
       return row;
     },
+    async openTradeAtomic(input: {
+      trade: {
+        id: string; userId: string; symbol: string; direction: string; amount: number;
+        leverage: number; riskProfile: string; entryPrice: number; takeProfit: number;
+        stopLoss: number; currentPrice: number; confidence: number; durationMinutes: number;
+        potentialProfit: number; potentialLoss: number; targetOutcome: string; expiresAt: string;
+      };
+      bonusSpent: number;
+      duplicateAfter: string;
+    }) {
+      const t = input.trade;
+      const statements = [
+        sqlDb.prepare("INSERT INTO balances (user_id) VALUES (?) ON CONFLICT(user_id) DO NOTHING").bind(t.userId),
+        sqlDb.prepare(`INSERT INTO trades
+          (id, user_id, symbol, direction, amount, leverage, risk_profile, entry_price, take_profit,
+           stop_loss, current_price, confidence, duration_minutes, potential_profit, potential_loss,
+           target_outcome, expires_at)
+          SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+          FROM balances
+          WHERE user_id = ? AND ROUND(balance * 100) >= ? AND ROUND(bonus * 100) >= ?
+            AND NOT EXISTS (
+              SELECT 1 FROM trades
+              WHERE user_id = ? AND status = 'active' AND opened_at >= ?
+            )`).bind(
+            t.id, t.userId, t.symbol, t.direction, t.amount, t.leverage, t.riskProfile,
+            t.entryPrice, t.takeProfit, t.stopLoss, t.currentPrice, t.confidence,
+            t.durationMinutes, t.potentialProfit, t.potentialLoss, t.targetOutcome, t.expiresAt,
+            t.userId, Math.round(t.amount * 100), Math.round(input.bonusSpent * 100),
+            t.userId, input.duplicateAfter,
+          ),
+        sqlDb.prepare(`UPDATE balances
+          SET balance = ROUND(balance - ?, 2), bonus = ROUND(bonus - ?, 2), updated_at = ?
+          WHERE user_id = ? AND EXISTS (SELECT 1 FROM trades WHERE id = ? AND user_id = ?)`).bind(
+            t.amount, input.bonusSpent, new Date().toISOString(), t.userId, t.id, t.userId,
+          ),
+        sqlDb.prepare(`INSERT INTO transactions (user_id, kind, amount, balance_after, ref_id, note)
+          SELECT ?, 'trade_open', ?, balance, ?, NULL
+          FROM balances WHERE user_id = ?
+            AND EXISTS (SELECT 1 FROM trades WHERE id = ? AND user_id = ?)`).bind(
+            t.userId, -t.amount, t.id, t.userId, t.id, t.userId,
+          ),
+        sqlDb.prepare(`UPDATE users SET bonus_used = 1, bonus_used_at = ?
+          WHERE id = ? AND ? > 0
+            AND EXISTS (SELECT 1 FROM trades WHERE id = ? AND user_id = ?)
+            AND EXISTS (SELECT 1 FROM balances WHERE user_id = ? AND ROUND(bonus * 100) <= 0)`).bind(
+            new Date().toISOString(), t.userId, input.bonusSpent, t.id, t.userId, t.userId,
+          ),
+      ];
+      const results = await sqlDb.batch(statements);
+      if (results.some((result) => result.success === false)) throw new Error("Atomic trade opening failed");
+      if (Number(results[1]?.meta?.changes ?? 0) !== 1) {
+        throw new Error("Your balance changed or another trade was just opened. Refresh your account and try again.");
+      }
+      const row = await sqlDb.prepare("SELECT * FROM trades WHERE id = ? AND user_id = ?").bind(t.id, t.userId).first<Record<string, unknown>>();
+      if (!row) throw new Error("Trade could not be confirmed after opening.");
+      return decodeRow(row);
+    },
     async claimChristmasRewardAtomic(input: {
       id: string;
       campaignKey: string;
