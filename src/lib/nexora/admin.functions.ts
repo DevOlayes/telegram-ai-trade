@@ -217,7 +217,7 @@ export const sendWithdrawalRecovery = createServerFn({ method: "POST" })
     await db().from("admin_actions").insert({
       admin_id: (context as { userId: string }).userId,
       action: "withdrawal_recovery",
-      target: String(user.id),
+      target: data.userId,
       payload: {} as object,
     });
     return { ok };
