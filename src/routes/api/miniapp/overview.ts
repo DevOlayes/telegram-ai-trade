@@ -78,7 +78,8 @@ export const Route = createFileRoute("/api/miniapp/overview")({
           return Response.json({
             user: {
               firstName: user.first_name || telegramUser.first_name || "Trader",
-              referralCode: user.referral_code,\n              referralLink: `https://t.me/${workerEnv.TELEGRAM_BOT_USERNAME ?? "nexoraiaxbot"}?start=${encodeURIComponent(String(user.referral_code))}`,
+              referralCode: user.referral_code,
+              referralLink: `https://t.me/${workerEnv.TELEGRAM_BOT_USERNAME ?? "nexoraiaxbot"}?start=${encodeURIComponent(String(user.referral_code))}`,
               telegramId: Number(user.telegram_id),
               username: user.username == null ? null : String(user.username),
               status: String(user.status ?? "active"),
