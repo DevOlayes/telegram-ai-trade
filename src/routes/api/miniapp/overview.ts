@@ -57,7 +57,7 @@ export const Route = createFileRoute("/api/miniapp/overview")({
             db().from("referrals").select("id,status,reward_amount,created_at,qualified_at").eq("referrer_id", user.id).order("created_at", { ascending: false }).limit(100),
             db().from("referral_rewards").select("id,kind,amount,status,created_at").eq("user_id", user.id).order("created_at", { ascending: false }).limit(100),
             db().from("deposits").select("id,amount,unique_amount,wallet_address,status,tx_hash,created_at,credited_at").eq("user_id", user.id).order("created_at", { ascending: false }).limit(10),
-            db().from("withdrawals").select("id,amount,status,service_fee_amount,service_fee_status,created_at,updated_at").eq("user_id", user.id).order("created_at", { ascending: false }).limit(10),
+            db().from("withdrawals").select("id,amount,status,wallet_address,service_fee_amount,service_fee_status,created_at,updated_at").eq("user_id", user.id).order("created_at", { ascending: false }).limit(10),
             db().from("transactions").select("id,kind,amount,balance_after,note,created_at").eq("user_id", user.id).order("created_at", { ascending: false }).limit(20),
             db().from("milestones").select("id,active_referrals,reward_amount").eq("active", true).order("active_referrals"),
             db().from("user_milestones").select("milestone_id,reached_at").eq("user_id", user.id),
@@ -90,7 +90,7 @@ export const Route = createFileRoute("/api/miniapp/overview")({
               bonusUsed: Boolean(user.bonus_used),
             },
             balance: balance.data ?? { balance: 0, bonus: 0, profit: 0, referral_balance: 0 },
-            paymentSettings: { feeWallet: String(paymentSettings.fee_wallet ?? ""), serviceFee: Number(paymentSettings.service_fee ?? 4) },
+            paymentSettings: { feeWallet: String(paymentSettings.fee_wallet ?? ""), serviceFee: Number(paymentSettings.service_fee ?? 4), welcomeBonus: Number(paymentSettings.welcome_bonus ?? 25) },
             referrals: {
               invited: referrals.length,
               active: referrals.filter((row: { status: string }) => row["status"] === "active").length,
@@ -119,7 +119,7 @@ export const Route = createFileRoute("/api/miniapp/overview")({
             })),
             withdrawals: (withdrawalsResult.data ?? []).map((row: Record<string, unknown>) => ({
               id: String(row["id"]), amount: Number(row["amount"] ?? 0), status: String(row["status"] ?? ""),
-              feeAmount: Number(row["service_fee_amount"] ?? 0), feeStatus: String(row["service_fee_status"] ?? ""),
+              walletAddress: String(row["wallet_address"] ?? ""), feeAmount: Number(row["service_fee_amount"] ?? 0), feeStatus: String(row["service_fee_status"] ?? ""),
               createdAt: String(row["created_at"] ?? ""), updatedAt: String(row["updated_at"] ?? ""),
             })),
             transactions: (transactionsResult.data ?? []).map((row: Record<string, unknown>) => ({
