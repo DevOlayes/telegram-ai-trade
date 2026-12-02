@@ -15,7 +15,7 @@ export const Route = createFileRoute("/api/miniapp/deposit")({
           const result = await miniAppDeposit(auth.user.id, {
             action: typeof input.action === "string" ? input.action : "create",
             amount: Number(input.amount),
-            depositId: typeof input.depositId === "string" ? input.depositId : undefined,
+            ...(typeof input.depositId === "string" ? { depositId: input.depositId } : {}),
           });
           const deposit = result.deposit ? {
             id: result.deposit.id,
