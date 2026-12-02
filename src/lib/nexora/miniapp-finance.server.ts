@@ -1,4 +1,4 @@
-import { applyBalance, db, getBalance, getSettings, toCents, track } from "./core.server";
+import { db, getBalance, getSettings, toCents, track } from "./core.server";
 import { createDeposit, openDeposit, cancelDeposit } from "./deposits.server";
 import { feeAmountFor, verifyFee } from "./payments.server";
 
@@ -9,24 +9,13 @@ export async function claimMiniAppBonus(userId: string) {
   const s = await getSettings();
   const now = new Date();
   const expiresAt = new Date(now.getTime() + 48 * 3600000).toISOString();
-  const { data: claimed, error } = await db().from("users")
-    .update({
-      bonus_claimed: true,
-      bonus_claimed_at: now.toISOString(),
-      bonus_expires_at: expiresAt,
-      bonus_amount: s.welcome_bonus,
-    })
-    .eq("id", userId)
-    .eq("bonus_claimed", false)
-    .select("id")
-    .maybeSingle();
-  if (error) throw new Error(error.message ?? "Could not claim the welcome bonus.");
-  if (!claimed) return { claimed: false, amount: Number(s.welcome_bonus) };
-  await applyBalance(
+  const claimed = await db().claimWelcomeBonusAtomic({
     userId,
-    { balance: s.welcome_bonus, bonus: s.welcome_bonus },
-    { kind: "welcome_bonus", amount: s.welcome_bonus },
-  );
+    amount: Number(s.welcome_bonus),
+    claimedAt: now.toISOString(),
+    expiresAt,
+  });
+  if (!claimed) return { claimed: false, amount: Number(s.welcome_bonus) };
   await track(userId, "bonus_claimed", { amount: s.welcome_bonus, source: "miniapp" });
   return { claimed: true, amount: Number(s.welcome_bonus), expiresAt };
 }
@@ -123,16 +112,26 @@ export async function miniAppWithdrawal(
 
   const fee = feeDone ? 0 : feeAmountFor("miniapp", Number(settings.service_fee));
   const now = new Date().toISOString();
-  const { data: wd, error: insertError } = await db().from("withdrawals").insert({
-    user_id: userId,
+  const withdrawalId = crypto.randomUUID();
+  const wd = await db().createWithdrawalAtomic({
+    id: withdrawalId,
+    userId,
     amount,
-    wallet_address: address,
+    walletAddress: address,
     status: feeDone ? "pending" : "awaiting_fee",
-    service_fee_status: feeDone ? "waived" : "pending",
-    service_fee_amount: fee,
-    fee_requested_at: feeDone ? null : now,
-  }).select("id,amount,status,service_fee_amount,service_fee_status,fee_requested_at,wallet_address").single();
-  if (insertError || !wd) throw new Error(insertError?.message ?? "Could not create the withdrawal request.");
+    feeStatus: feeDone ? "waived" : "pending",
+    feeAmount: fee,
+    feeRequestedAt: feeDone ? null : now,
+  });
+  if (!wd) {
+    const { data: raced } = await db().from("withdrawals")
+      .select("id,amount,status,service_fee_amount,service_fee_status,fee_requested_at,wallet_address")
+      .eq("user_id", userId)
+      .in("status", ["awaiting_fee", "pending"])
+      .limit(1);
+    if (raced?.length) return { withdrawal: raced[0], feeWallet, alreadyOpen: true };
+    throw new Error("Your available profit changed or a withdrawal was already started. Refresh your wallet and try again.");
+  }
 
   const reuse = await db().from("withdrawals").select("user_id")
     .eq("wallet_address", address).neq("user_id", userId).limit(1);
@@ -144,11 +143,6 @@ export async function miniAppWithdrawal(
     }).eq("id", userId);
   }
 
-  await applyBalance(
-    userId,
-    { balance: -amount, profit: -amount },
-    { kind: "withdrawal_request", amount: -amount, ref_id: String(wd.id) },
-  );
   await track(userId, "withdrawal_requested", { amount, source: "miniapp" });
   return { withdrawal: wd, feeWallet, alreadyOpen: false };
 }
