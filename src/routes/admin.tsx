@@ -69,7 +69,7 @@ const money = (v: unknown) => `$${Number(v ?? 0).toFixed(2)}`;
 function AdminPage() {
   const [tab, setTab] = useState<Tab>("users");
   const [query, setQuery] = useState("");
-  const [prizeUserId, setPrizeUserId] = useState("");
+  const [prizeTelegramId, setPrizeTelegramId] = useState("");
   const [prizePoolKey, setPrizePoolKey] = useState<"leaderboard" | "grand_prizes">("leaderboard");
   const [prizeAmount, setPrizeAmount] = useState("10");
   const qc = useQueryClient();
@@ -82,7 +82,7 @@ function AdminPage() {
 
   const refresh = () => qc.invalidateQueries({ queryKey: ["admin-overview"] });
   const christmasAdmin = useQuery({ queryKey: ["christmas-admin"], queryFn: () => getChristmasAdmin(), enabled: tab === "christmas", refetchInterval: 30000 });
-  const prizeMutation = useMutation({ mutationFn: (v: { userId: string; poolKey: "leaderboard" | "grand_prizes"; amount: number }) => awardChristmasCashPrize({ data: v }), onSuccess: async () => { await qc.invalidateQueries({ queryKey: ["christmas-admin"] }); await refresh(); } });
+  const prizeMutation = useMutation({ mutationFn: (v: { telegramId: number; poolKey: "leaderboard" | "grand_prizes"; amount: number }) => awardChristmasCashPrize({ data: v }), onSuccess: async () => { await qc.invalidateQueries({ queryKey: ["christmas-admin"] }); await refresh(); } });
   const wdMutation = useMutation({
     mutationFn: (v: { id: string; status: "pending" | "paid" | "rejected" }) =>
       setWithdrawalStatus({ data: v }),
@@ -357,11 +357,8 @@ function AdminPage() {
             <h2 className="text-lg font-semibold">Award a Christmas cash prize</h2>
             <p className="mt-1 text-sm text-muted-foreground">This credits the selected user's withdrawable profit balance. It does not send an on-chain transfer; the user requests withdrawal through the normal process.</p>
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              <label className="text-sm">Recipient
-                <select value={prizeUserId} onChange={e=>setPrizeUserId(e.target.value)} className="mt-1 w-full rounded-lg border border-border bg-background p-2">
-                  <option value="">Choose a recent user</option>
-                  {data!.users.map(u=><option key={u.id} value={u.id}>{u.username?("@"+u.username):String(u.telegram_id)} · {u.telegram_id}</option>)}
-                </select>
+              <label className="text-sm">Recipient Telegram ID
+                <input type="number" min="1" step="1" value={prizeTelegramId} onChange={e=>setPrizeTelegramId(e.target.value)} placeholder="Enter the winner's Telegram ID" className="mt-1 w-full rounded-lg border border-border bg-background p-2"/>
               </label>
               <label className="text-sm">Prize pool
                 <select value={prizePoolKey} onChange={e=>setPrizePoolKey(e.target.value as "leaderboard"|"grand_prizes")} className="mt-1 w-full rounded-lg border border-border bg-background p-2">
@@ -373,7 +370,7 @@ function AdminPage() {
                 <input type="number" min="0.01" max="1500" step="0.01" value={prizeAmount} onChange={e=>setPrizeAmount(e.target.value)} className="mt-1 w-full rounded-lg border border-border bg-background p-2"/>
               </label>
             </div>
-            <button disabled={!prizeUserId||!Number.isFinite(Number(prizeAmount))||Number(prizeAmount)<=0||Number(prizeAmount)>1500||prizeMutation.isPending} onClick={()=>prizeMutation.mutate({userId:prizeUserId,poolKey:prizePoolKey,amount:Number(prizeAmount)})} className="mt-4 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50">{prizeMutation.isPending?"Crediting…":"Credit cash prize"}</button>
+            <button disabled={!/^\\d+$/.test(prizeTelegramId)||Number(prizeTelegramId)<=0||!Number.isFinite(Number(prizeAmount))||Number(prizeAmount)<=0||Number(prizeAmount)>1500||prizeMutation.isPending} onClick={()=>prizeMutation.mutate({telegramId:Number(prizeTelegramId),poolKey:prizePoolKey,amount:Number(prizeAmount)})} className="mt-4 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50">{prizeMutation.isPending?"Crediting…":"Credit cash prize"}</button>
             {prizeMutation.error&&<p className="mt-3 text-sm text-destructive">{(prizeMutation.error as Error).message}</p>}
             {prizeMutation.isSuccess&&<p className="mt-3 text-sm text-emerald-600">Prize credited and recorded in the campaign ledger.</p>}
           </section>
