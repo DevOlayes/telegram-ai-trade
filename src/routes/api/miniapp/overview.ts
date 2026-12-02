@@ -3,7 +3,7 @@ import { env } from "cloudflare:workers";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { db, getSettings } from "@/lib/nexora/core.server";
 
-const workerEnv = env as unknown as { TELEGRAM_BOT_TOKEN?: string };
+const workerEnv = env as unknown as { TELEGRAM_BOT_TOKEN?: string; TELEGRAM_BOT_USERNAME?: string };
 
 function verify(initData: string, token: string): Record<string, string> | null {
   if (!initData || initData.length > 8192) return null;
@@ -78,7 +78,7 @@ export const Route = createFileRoute("/api/miniapp/overview")({
           return Response.json({
             user: {
               firstName: user.first_name || telegramUser.first_name || "Trader",
-              referralCode: user.referral_code,
+              referralCode: user.referral_code,\n              referralLink: `https://t.me/${workerEnv.TELEGRAM_BOT_USERNAME ?? "nexoraiaxbot"}?start=${encodeURIComponent(String(user.referral_code))}`,
               telegramId: Number(user.telegram_id),
               username: user.username == null ? null : String(user.username),
               status: String(user.status ?? "active"),
