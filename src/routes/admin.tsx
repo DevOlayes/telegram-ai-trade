@@ -8,6 +8,7 @@ import {
   Clock,
   Coins,
   Download,
+  Gift,
   Eye,
   EyeOff,
   Landmark,
@@ -395,7 +396,7 @@ function AdminPage() {
         </div>
       )}
 
-      {tab === "broadcast" && <BroadcastTab />
+      {tab === "broadcast" && <BroadcastTab />}
 
       {tab === "settings" && (
         <div className="space-y-3">
