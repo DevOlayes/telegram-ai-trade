@@ -498,7 +498,7 @@ export const awardChristmasCashPrize = createServerFn({ method: "POST" })
     await db().from("admin_actions").insert({
       admin_id: (context as { userId?: string }).userId ?? null,
       action: "christmas_cash_prize",
-      target: data.userId,
+      target: String(user.id),
       payload: { poolKey: data.poolKey, amount: data.amount, claimId: claim["id"] } as object,
     });
     const { sendMessage } = await import("@/lib/nexora/telegram.server");
