@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { env } from "cloudflare:workers";
-import { applyBalance, db, getBalance, getSettings, toCents, track } from "./core.server";
+import { db, getBalance, getSettings, toCents, track } from "./core.server";
 import { decideOutcome, planTrade, sizeTrade, type TradePlan } from "./engine.server";
 const workerEnv = env as unknown as { TELEGRAM_BOT_TOKEN?: string };
 const RISK = "balanced";
@@ -71,9 +71,6 @@ export async function miniAppTrade(userId: string, input: { action?: string; pla
     if (toCents(amount) > toCents(balance.balance)) throw new Error("Your available cash balance has changed. Refresh and try again.");
     const maxStake = Number((settings as unknown as { max_stake?: number }).max_stake ?? 500);
     if (toCents(amount) > toCents(maxStake)) throw new Error("The maximum amount per trade is " + maxStake.toFixed(2) + " USDT.");
-    const { data: duplicate, error: duplicateError } = await db().from("trades").select("id").eq("user_id", userId).eq("status", "active").gte("opened_at", new Date(Date.now() - 15000).toISOString()).limit(1);
-    if (duplicateError) throw duplicateError;
-    if (duplicate?.length) throw new Error("A trade was just opened on your account. Refresh Activity before starting another.");
     const factor = settings.risk_profiles[RISK] ?? 0.25;
     const sized = sizeTrade(amount, 1, plan.confidence, settings);
     const leverage = factor >= 0.4 ? 10 : factor >= 0.2 ? 5 : 2;
@@ -81,23 +78,26 @@ export async function miniAppTrade(userId: string, input: { action?: string; pla
     if (recentError) throw recentError;
     const now = Date.now();
     const id = crypto.randomUUID();
-    const { data: trade, error } = await db().from("trades").insert({
-      id, user_id: userId, symbol: plan.symbol, direction: plan.direction, amount, leverage,
-      risk_profile: RISK, entry_price: plan.entry_price, take_profit: plan.take_profit,
-      stop_loss: plan.stop_loss, current_price: plan.entry_price, confidence: plan.confidence,
-      duration_minutes: plan.duration_minutes, potential_profit: sized.potential_profit,
-      potential_loss: sized.potential_loss,
-      target_outcome: decideOutcome(plan.confidence, settings, { settled: recent?.length ?? 0, lastResult: recent?.[0]?.result ?? null }),
-      expires_at: new Date(now + plan.duration_minutes * 60000).toISOString(),
-    }).select("*").single();
-    if (error) throw error;
     const bonusSpent = Math.min(Number(balance.bonus ?? 0), amount);
-    await applyBalance(userId, { balance: -amount, bonus: -bonusSpent }, { kind: "trade_open", amount: -amount, ref_id: id });
-    if (bonusSpent > 0 && toCents(Number(balance.bonus ?? 0)) - toCents(bonusSpent) <= 0) {
-      await db().from("users").update({ bonus_used: true, bonus_used_at: new Date().toISOString() }).eq("id", userId);
+    const targetOutcome = decideOutcome(plan.confidence, settings, { settled: recent?.length ?? 0, lastResult: recent?.[0]?.result ?? null });
+    const trade = await db().openTradeAtomic({
+      trade: {
+        id, userId, symbol: plan.symbol, direction: plan.direction, amount, leverage,
+        riskProfile: RISK, entryPrice: plan.entry_price, takeProfit: plan.take_profit,
+        stopLoss: plan.stop_loss, currentPrice: plan.entry_price, confidence: plan.confidence,
+        durationMinutes: plan.duration_minutes, potentialProfit: sized.potential_profit,
+        potentialLoss: sized.potential_loss, targetOutcome,
+        expiresAt: new Date(now + plan.duration_minutes * 60000).toISOString(),
+      },
+      bonusSpent,
+      duplicateAfter: new Date(now - 15000).toISOString(),
+    });
+    try {
+      await track(userId, "trade_opened", { symbol: trade["symbol"], amount: trade["amount"], risk: RISK, accepted_ai: true, source: "miniapp" });
+    } catch (trackingError) {
+      console.error("LEXORA trade-open analytics event failed after committed trade", trackingError);
     }
-    await track(userId, "trade_opened", { symbol: trade.symbol, amount: trade.amount, risk: RISK, accepted_ai: true, source: "miniapp" });
-    return { trade: { id: String(trade.id), symbol: String(trade.symbol), direction: String(trade.direction), amount: Number(trade.amount), durationMinutes: Number(trade.duration_minutes), potentialProfit: Number(trade.potential_profit), potentialLoss: Number(trade.potential_loss), expiresAt: String(trade.expires_at) } };
+    return { trade: { id: String(trade["id"]), symbol: String(trade["symbol"]), direction: String(trade["direction"]), amount: Number(trade["amount"]), durationMinutes: Number(trade["duration_minutes"]), potentialProfit: Number(trade["potential_profit"]), potentialLoss: Number(trade["potential_loss"]), expiresAt: String(trade["expires_at"]) } };
   }
   throw new Error("Unsupported trading action.");
 }
