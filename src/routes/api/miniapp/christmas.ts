@@ -41,7 +41,7 @@ async function getCampaignState(userId: string) {
     Number(firstEverDeposit.amount) >= 10);
   const claimed = new Set((claimsResult.data ?? []).map((c: {reward_key:string}) => c.reward_key));
   const missions: Mission[] = [];
-  const add = (mission: Mission) => missions.push({...mission,claimed:claimed.has(mission.key)});
+  const add = (mission: Omit<Mission, "claimed">) => missions.push({...mission,claimed:claimed.has(mission.key)});
   const chestMilestones = [
     {days:3,amount:1},{days:7,amount:3},{days:12,amount:5},
   ];
@@ -78,7 +78,6 @@ async function getCampaignState(userId: string) {
     eligible:firstDepositEligible,progress:firstDepositEligible?1:0,target:1,
   });
   const poolRows = (poolsResult.data ?? []) as Array<Record<string,unknown>>;
-  const poolMap = new Map(poolRows.map(p=>[String(p["pool_key"]),p]));
   const userTrades = trades.length;
   const allByUser = new Map<string,{days:Set<string>;trades:number}>();
   for (const t of allTradesResult.data ?? []) {
@@ -93,7 +92,7 @@ async function getCampaignState(userId: string) {
   const labels=new Map(userRows.map((u:Record<string,unknown>)=>[String(u["id"]),String(u["username"]?("@"+u["username"]):u["first_name"]||"LEXORA Trader")]));
   const leaderboard=ranked.map((r,i)=>({rank:i+1,label:labels.get(r.id)??"LEXORA Trader",tradingDays:r.days,settledTrades:r.trades,isYou:r.id===userId}));
   const youRank=ranked.findIndex(r=>r.id===userId);
-  const poolTotals=poolRows.reduce((acc,p)=>{acc.budget+=Number(p["budget"]??0);acc.awarded+=Number(p["awarded"]??0);return acc;},{budget:0,awarded:0});
+  const poolTotals=poolRows.reduce<{budget:number;awarded:number}>((acc,p)=>{acc.budget+=Number(p["budget"]??0);acc.awarded+=Number(p["awarded"]??0);return acc;},{budget:0,awarded:0});
   const now=Date.now();
   return {
     campaign:{key:CAMPAIGN_KEY,name:"Christmas Fever",startsAt:START,endsAt:END,status:now>=Date.parse(START)&&now<Date.parse(END)?"active":now<Date.parse(START)?"upcoming":"ended",budget:7000,allocated:poolTotals.budget,awarded:poolTotals.awarded},
