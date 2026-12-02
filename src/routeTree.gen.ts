@@ -13,6 +13,12 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as ShareRouteImport } from './routes/share'
+import { Route as AppRouteImport } from './routes/app'
+import { Route as ApiAdminImportSubscribersRouteImport } from './routes/api/admin/import-subscribers'
+import { Route as ApiMiniappOverviewRouteImport } from './routes/api/miniapp/overview'
+import { Route as ApiMiniappClaimBonusRouteImport } from './routes/api/miniapp/claim-bonus'
+import { Route as ApiMiniappDepositRouteImport } from './routes/api/miniapp/deposit'
+import { Route as ApiMiniappWithdrawRouteImport } from './routes/api/miniapp/withdraw'
 import { Route as AdminAnalyticsRouteImport } from './routes/admin.analytics'
 import { Route as ApiAdminBroadcastCreateRouteImport } from './routes/api/admin/broadcast-create'
 import { Route as ApiAdminBroadcastUploadRouteImport } from './routes/api/admin/broadcast-upload'
@@ -41,6 +47,36 @@ const AuthRoute = AuthRouteImport.update({
 const ShareRoute = ShareRouteImport.update({
   id: '/share',
   path: '/share',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppRoute = AppRouteImport.update({
+  id: '/app',
+  path: '/app',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAdminImportSubscribersRoute = ApiAdminImportSubscribersRouteImport.update({
+  id: '/api/admin/import-subscribers',
+  path: '/api/admin/import-subscribers',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiMiniappOverviewRoute = ApiMiniappOverviewRouteImport.update({
+  id: '/api/miniapp/overview',
+  path: '/api/miniapp/overview',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiMiniappClaimBonusRoute = ApiMiniappClaimBonusRouteImport.update({
+  id: '/api/miniapp/claim-bonus',
+  path: '/api/miniapp/claim-bonus',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiMiniappDepositRoute = ApiMiniappDepositRouteImport.update({
+  id: '/api/miniapp/deposit',
+  path: '/api/miniapp/deposit',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiMiniappWithdrawRoute = ApiMiniappWithdrawRouteImport.update({
+  id: '/api/miniapp/withdraw',
+  path: '/api/miniapp/withdraw',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminAnalyticsRoute = AdminAnalyticsRouteImport.update({
@@ -105,6 +141,12 @@ export interface FileRoutesByFullPath {
   '/api/public/nexora/tick': typeof ApiPublicNexoraTickRoute
   '/api/public/telegram/announce': typeof ApiPublicTelegramAnnounceRoute
   '/api/public/telegram/webhook': typeof ApiPublicTelegramWebhookRoute
+  '/app': typeof AppRoute
+  '/api/admin/import-subscribers': typeof ApiAdminImportSubscribersRoute
+  '/api/miniapp/overview': typeof ApiMiniappOverviewRoute
+  '/api/miniapp/claim-bonus': typeof ApiMiniappClaimBonusRoute
+  '/api/miniapp/deposit': typeof ApiMiniappDepositRoute
+  '/api/miniapp/withdraw': typeof ApiMiniappWithdrawRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -120,6 +162,12 @@ export interface FileRoutesByTo {
   '/api/public/nexora/tick': typeof ApiPublicNexoraTickRoute
   '/api/public/telegram/announce': typeof ApiPublicTelegramAnnounceRoute
   '/api/public/telegram/webhook': typeof ApiPublicTelegramWebhookRoute
+  '/app': typeof AppRoute
+  '/api/admin/import-subscribers': typeof ApiAdminImportSubscribersRoute
+  '/api/miniapp/overview': typeof ApiMiniappOverviewRoute
+  '/api/miniapp/claim-bonus': typeof ApiMiniappClaimBonusRoute
+  '/api/miniapp/deposit': typeof ApiMiniappDepositRoute
+  '/api/miniapp/withdraw': typeof ApiMiniappWithdrawRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -136,10 +184,22 @@ export interface FileRoutesById {
   '/api/public/nexora/tick': typeof ApiPublicNexoraTickRoute
   '/api/public/telegram/announce': typeof ApiPublicTelegramAnnounceRoute
   '/api/public/telegram/webhook': typeof ApiPublicTelegramWebhookRoute
+  '/app': typeof AppRoute
+  '/api/admin/import-subscribers': typeof ApiAdminImportSubscribersRoute
+  '/api/miniapp/overview': typeof ApiMiniappOverviewRoute
+  '/api/miniapp/claim-bonus': typeof ApiMiniappClaimBonusRoute
+  '/api/miniapp/deposit': typeof ApiMiniappDepositRoute
+  '/api/miniapp/withdraw': typeof ApiMiniappWithdrawRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
+    | '/app'
+    | '/api/admin/import-subscribers'
+    | '/api/miniapp/overview'
+    | '/api/miniapp/claim-bonus'
+    | '/api/miniapp/deposit'
+    | '/api/miniapp/withdraw'
     | '/'
     | '/admin'
     | '/auth'
@@ -155,6 +215,12 @@ export interface FileRouteTypes {
     | '/api/public/telegram/webhook'
   fileRoutesByTo: FileRoutesByTo
   to:
+    | '/app'
+    | '/api/admin/import-subscribers'
+    | '/api/miniapp/overview'
+    | '/api/miniapp/claim-bonus'
+    | '/api/miniapp/deposit'
+    | '/api/miniapp/withdraw'
     | '/'
     | '/admin'
     | '/auth'
@@ -186,6 +252,12 @@ export interface FileRouteTypes {
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
+  AppRoute: typeof AppRoute
+  ApiAdminImportSubscribersRoute: typeof ApiAdminImportSubscribersRoute
+  ApiMiniappOverviewRoute: typeof ApiMiniappOverviewRoute
+  ApiMiniappClaimBonusRoute: typeof ApiMiniappClaimBonusRoute
+  ApiMiniappDepositRoute: typeof ApiMiniappDepositRoute
+  ApiMiniappWithdrawRoute: typeof ApiMiniappWithdrawRoute
   IndexRoute: typeof IndexRoute
   AdminRoute: typeof AdminRouteWithChildren
   AuthRoute: typeof AuthRoute
@@ -202,6 +274,48 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/app': {
+      id: '/app'
+      path: '/app'
+      fullPath: '/app'
+      preLoaderRoute: typeof AppRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/admin/import-subscribers': {
+      id: '/api/admin/import-subscribers'
+      path: '/api/admin/import-subscribers'
+      fullPath: '/api/admin/import-subscribers'
+      preLoaderRoute: typeof ApiAdminImportSubscribersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/miniapp/overview': {
+      id: '/api/miniapp/overview'
+      path: '/api/miniapp/overview'
+      fullPath: '/api/miniapp/overview'
+      preLoaderRoute: typeof ApiMiniappOverviewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/miniapp/claim-bonus': {
+      id: '/api/miniapp/claim-bonus'
+      path: '/api/miniapp/claim-bonus'
+      fullPath: '/api/miniapp/claim-bonus'
+      preLoaderRoute: typeof ApiMiniappClaimBonusRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/miniapp/deposit': {
+      id: '/api/miniapp/deposit'
+      path: '/api/miniapp/deposit'
+      fullPath: '/api/miniapp/deposit'
+      preLoaderRoute: typeof ApiMiniappDepositRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/miniapp/withdraw': {
+      id: '/api/miniapp/withdraw'
+      path: '/api/miniapp/withdraw'
+      fullPath: '/api/miniapp/withdraw'
+      preLoaderRoute: typeof ApiMiniappWithdrawRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/': {
       id: '/'
       path: '/'
@@ -307,6 +421,12 @@ const AdminRouteChildren: AdminRouteChildren = {
 const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
+  AppRoute: AppRoute,
+  ApiAdminImportSubscribersRoute: ApiAdminImportSubscribersRoute,
+  ApiMiniappOverviewRoute: ApiMiniappOverviewRoute,
+  ApiMiniappClaimBonusRoute: ApiMiniappClaimBonusRoute,
+  ApiMiniappDepositRoute: ApiMiniappDepositRoute,
+  ApiMiniappWithdrawRoute: ApiMiniappWithdrawRoute,
   IndexRoute: IndexRoute,
   AdminRoute: AdminRouteWithChildren,
   AuthRoute: AuthRoute,
