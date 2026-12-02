@@ -37,6 +37,13 @@ jobs:
         run: bun run build
       - name: Type-check application
         run: bunx tsc --noEmit
+      - name: Upload production build for deployment recovery
+        uses: actions/upload-artifact@v4
+        with:
+          name: lexora-production-build
+          path: dist/server/
+          if-no-files-found: error
+          retention-days: 1
       - name: Deploy directly to Cloudflare production
         run: bun run deploy
         env:
