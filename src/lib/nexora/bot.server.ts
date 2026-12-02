@@ -223,8 +223,8 @@ ${LINE}
 Our AI studies the market and picks the trade.
 You only choose how much to put in.
 
-Your account and any eligible welcome reward are available inside the LEXORA Mini App.
-Open the app to view your account and manage your activity.
+Your LEXORA account is ready.
+Open the Mini App to access your dashboard and manage your activity.
 
 ${creditTerms(s)}`,
     kb([
@@ -268,9 +268,7 @@ export async function homeScreen(u: LexoraUser) {
 async function howScreen(u: LexoraUser, s: Settings) {
   await renderScreen(
     u,
-    `ℹ️ HOW LEXORA WORKS\n\n1. Claim your ${usd(
-      s.welcome_bonus,
-    )} bonus — no deposit.\n2. LEXORA AI picks the trade.\n3. You choose the amount.\n4. Trades run 30 min – 4 hours.\n5. Wins and losses update your balance.\n\n${LINE}\n\n💳 Deposit:  USDT (TRC-20) only, auto-credited\n💸 Withdraw: eligible profit above $10; no waiting period\n👥 Invite:   friend gets ${usd(
+    `ℹ️ HOW LEXORA WORKS\n\n1. Open the Mini App and claim your eligible welcome bonus — no deposit.\n2. LEXORA AI picks the trade.\n3. You choose the amount.\n4. Trades run 30 min – 4 hours.\n5. Wins and losses update your balance.\n\n${LINE}\n\n💳 Deposit:  USDT (TRC-20) only, auto-credited\n💸 Withdraw: eligible profit above $10; no waiting period\n👥 Invite:   friend gets ${usd(
       s.welcome_bonus,
     )}, you earn ${usd(
       s.referral_reward,
@@ -916,27 +914,15 @@ async function historyScreen(u: LexoraUser) {
 
 /* ------------------------------ routing ------------------------------ */
 
-async function claimBonus(u: LexoraUser, s: Settings) {
-  const result = await claimMiniAppBonus(u.id);
-  if (!result.claimed) return homeScreen(u);
-  u.bonus_claimed = true;
-  u.bonus_expires_at = result.expiresAt ?? null;
+async function claimBonus(u: LexoraUser, _s: Settings) {
   await renderScreen(
     u,
-    `🎉 CONGRATULATIONS!
+    `🎁 WELCOME BONUS
 
-Your ${usd(result.amount)} welcome bonus has been added.
+Your welcome bonus can now be claimed inside the LEXORA Mini App.
 
-💰 Balance: ${usd(result.amount)}${creditExpiryNotice(u, result.amount)}
-
-${LINE}
-${creditTerms(s)}`,
-    kb([
-      [{ text: "🚀 OPEN LEXORA APP", webApp: `${appUrl().endsWith("/") ? appUrl().slice(0, -1) : appUrl()}/app` }],
-      [{ text: "🚀 START TRADING", data: "newtrade" }],
-      [{ text: "👥 INVITE & EARN", data: "invite" }],
-    ]),
-    { photo: IMG.welcome() },
+Open the app and select the Bonus tab to claim your reward.`,
+    kb([[{ text: "🚀 OPEN LEXORA APP", webApp: `${appUrl().endsWith("/") ? appUrl().slice(0, -1) : appUrl()}/app` }], nav()]),
   );
 }
 
