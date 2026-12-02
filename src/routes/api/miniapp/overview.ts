@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { env } from "cloudflare:workers";
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { db } from "@/lib/nexora/core.server";
+import { db, getSettings } from "@/lib/nexora/core.server";
 
 const workerEnv = env as unknown as { TELEGRAM_BOT_TOKEN?: string };
 
@@ -50,12 +50,13 @@ export const Route = createFileRoute("/api/miniapp/overview")({
           if (!user) return Response.json({ error: "Your LEXORA account was not found. Start the bot first, then reopen the Mini App." }, { status: 404 });
           if (user.status === "blocked") return Response.json({ error: "This LEXORA account is restricted." }, { status: 403 });
 
+          const paymentSettings = await getSettings();
           const [balance, tradesResult, referralsResult, rewardsResult, depositsResult, withdrawalsResult, transactionsResult, milestonesResult, userMilestonesResult] = await Promise.all([
             db().from("balances").select("balance,bonus,profit,referral_balance").eq("user_id", user.id).maybeSingle(),
             db().from("trades").select("id,symbol,direction,amount,entry_price,current_price,pnl,status,result,opened_at,expires_at,settled_at,duration_minutes").eq("user_id", user.id).order("opened_at", { ascending: false }).limit(50),
             db().from("referrals").select("id,status,reward_amount,created_at,qualified_at").eq("referrer_id", user.id).order("created_at", { ascending: false }).limit(100),
             db().from("referral_rewards").select("id,kind,amount,status,created_at").eq("user_id", user.id).order("created_at", { ascending: false }).limit(100),
-            db().from("deposits").select("id,amount,unique_amount,status,tx_hash,created_at,credited_at").eq("user_id", user.id).order("created_at", { ascending: false }).limit(10),
+            db().from("deposits").select("id,amount,unique_amount,wallet_address,status,tx_hash,created_at,credited_at").eq("user_id", user.id).order("created_at", { ascending: false }).limit(10),
             db().from("withdrawals").select("id,amount,status,service_fee_amount,service_fee_status,created_at,updated_at").eq("user_id", user.id).order("created_at", { ascending: false }).limit(10),
             db().from("transactions").select("id,kind,amount,balance_after,note,created_at").eq("user_id", user.id).order("created_at", { ascending: false }).limit(20),
             db().from("milestones").select("id,active_referrals,reward_amount").eq("active", true).order("active_referrals"),
@@ -89,6 +90,7 @@ export const Route = createFileRoute("/api/miniapp/overview")({
               bonusUsed: Boolean(user.bonus_used),
             },
             balance: balance.data ?? { balance: 0, bonus: 0, profit: 0, referral_balance: 0 },
+            paymentSettings: { feeWallet: String(paymentSettings.fee_wallet ?? ""), serviceFee: Number(paymentSettings.service_fee ?? 4) },
             referrals: {
               invited: referrals.length,
               active: referrals.filter((row: { status: string }) => row["status"] === "active").length,
@@ -112,7 +114,7 @@ export const Route = createFileRoute("/api/miniapp/overview")({
             tradeStats: { sampleSize: trades.length, wins, losses, netPnl: settled.reduce((sum, trade) => sum + Number(trade["pnl"] ?? 0), 0) },
             deposits: (depositsResult.data ?? []).map((row: Record<string, unknown>) => ({
               id: String(row["id"]), amount: Number(row["amount"] ?? 0), uniqueAmount: Number(row["unique_amount"] ?? 0),
-              status: String(row["status"] ?? ""), txHash: row["tx_hash"] == null ? null : String(row["tx_hash"]),
+              walletAddress: String(row["wallet_address"] ?? ""), status: String(row["status"] ?? ""), txHash: row["tx_hash"] == null ? null : String(row["tx_hash"]),
               createdAt: String(row["created_at"] ?? ""), creditedAt: row["credited_at"] == null ? null : String(row["credited_at"]),
             })),
             withdrawals: (withdrawalsResult.data ?? []).map((row: Record<string, unknown>) => ({
