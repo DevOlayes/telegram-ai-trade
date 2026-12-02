@@ -41,7 +41,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: lexora-production-build
-          path: dist/server/
+          path: dist/
           if-no-files-found: error
           retention-days: 1
       - name: Deploy directly to Cloudflare production
