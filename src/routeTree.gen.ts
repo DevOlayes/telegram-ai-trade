@@ -325,6 +325,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiMiniappWithdrawRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/miniapp/trade': {
+      id: '/api/miniapp/trade'
+      path: '/api/miniapp/trade'
+      fullPath: '/api/miniapp/trade'
+      preLoaderRoute: typeof ApiMiniappTradeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/': {
       id: '/'
       path: '/'
