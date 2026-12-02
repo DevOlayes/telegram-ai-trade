@@ -181,7 +181,7 @@ function markup(buttons: BroadcastButton[]) {
   return rows.length ? { inline_keyboard: rows } : undefined;
 }
 
-type SendResult = { ok: true } | { ok: false; error: string; blocked: boolean; retryAfter?: number };
+type SendResult = { ok: true; messageId: number } | { ok: false; error: string; blocked: boolean; retryAfter?: number };
 
 function isBlockedTelegramChat(errorCode: number | undefined, description: string | undefined) {
   return errorCode === 403 && /bot was blocked by the user|user is deactivated|bot was kicked/i.test(description ?? "");
@@ -218,8 +218,12 @@ async function sendOne(
       description?: string;
       error_code?: number;
       parameters?: { retry_after?: number };
+      result?: { message_id?: number };
     };
-    if (json.ok) return { ok: true };
+    if (json.ok && Number.isSafeInteger(json.result?.message_id) && Number(json.result?.message_id) > 0) {
+      return { ok: true, messageId: Number(json.result!.message_id) };
+    }
+    if (json.ok) return { ok: false, error: "Telegram accepted the message but did not return a message ID", blocked: false };
 
     // A broken/expired media URL must not prevent delivery of the announcement.
     if ((method === "sendPhoto" || method === "sendVideo") && json.error_code !== 403) {
@@ -232,8 +236,11 @@ async function sendOne(
             body: JSON.stringify({ chat_id: chatId, text: bc.body, reply_markup, disable_web_page_preview: true }),
           },
         );
-        const fallbackJson = (await fallback.json()) as { ok: boolean; description?: string; error_code?: number; parameters?: { retry_after?: number } };
-        if (fallbackJson.ok) return { ok: true };
+        const fallbackJson = (await fallback.json()) as { ok: boolean; description?: string; error_code?: number; parameters?: { retry_after?: number }; result?: { message_id?: number } };
+        if (fallbackJson.ok && Number.isSafeInteger(fallbackJson.result?.message_id) && Number(fallbackJson.result?.message_id) > 0) {
+          return { ok: true, messageId: Number(fallbackJson.result!.message_id) };
+        }
+        if (fallbackJson.ok) return { ok: false, error: "Telegram accepted the fallback message but did not return a message ID", blocked: false };
         return {
           ok: false,
           error: `Media failed (${json.description ?? "unknown"}); text fallback failed (${fallbackJson.description ?? "unknown"})`,
@@ -306,7 +313,7 @@ export async function drainBroadcasts(limit = 200) {
       if (result.ok) {
         await db()
           .from("broadcast_recipients")
-          .update({ status: "sent", sent_at: new Date().toISOString(), error: null })
+          .update({ status: "sent", sent_at: new Date().toISOString(), telegram_message_id: result.messageId, error: null })
           .eq("id", r.id);
         sent++;
       } else {
