@@ -249,6 +249,86 @@ export function d1Db() {
   if (!sqlDb) throw new Error("Cloudflare D1 binding DB is unavailable. Check wrangler.jsonc and deploy environment.");
   return {
     from: (table: string) => new D1Query(sqlDb, table),
+    async claimWelcomeBonusAtomic(input: {
+      userId: string;
+      amount: number;
+      claimedAt: string;
+      expiresAt: string;
+    }) {
+      const statements = [
+        sqlDb.prepare(`UPDATE users
+          SET bonus_claimed = 1, bonus_claimed_at = ?, bonus_expires_at = ?, bonus_amount = ?
+          WHERE id = ? AND bonus_claimed = 0`).bind(
+            input.claimedAt, input.expiresAt, input.amount, input.userId,
+          ),
+        sqlDb.prepare(`INSERT INTO balances (user_id)
+          SELECT id FROM users
+          WHERE id = ? AND bonus_claimed = 1 AND bonus_claimed_at = ?
+          ON CONFLICT(user_id) DO NOTHING`).bind(input.userId, input.claimedAt),
+        sqlDb.prepare(`UPDATE balances
+          SET balance = ROUND(balance + ?, 2), bonus = ROUND(bonus + ?, 2), updated_at = ?
+          WHERE user_id = ? AND EXISTS (
+            SELECT 1 FROM users WHERE id = ? AND bonus_claimed = 1 AND bonus_claimed_at = ?
+          )`).bind(
+            input.amount, input.amount, input.claimedAt,
+            input.userId, input.userId, input.claimedAt,
+          ),
+        sqlDb.prepare(`INSERT INTO transactions (user_id, kind, amount, balance_after, ref_id, note)
+          SELECT ?, 'welcome_bonus', ?, balance, NULL, NULL
+          FROM balances WHERE user_id = ? AND EXISTS (
+            SELECT 1 FROM users WHERE id = ? AND bonus_claimed = 1 AND bonus_claimed_at = ?
+          )`).bind(
+            input.userId, input.amount, input.userId, input.userId, input.claimedAt,
+          ),
+      ];
+      const results = await sqlDb.batch(statements);
+      if (results.some((result) => result.success === false)) throw new Error("Atomic welcome bonus claim failed");
+      return sqlDb.prepare(
+        "SELECT id FROM users WHERE id = ? AND bonus_claimed = 1 AND bonus_claimed_at = ?",
+      ).bind(input.userId, input.claimedAt).first<Record<string, unknown>>();
+    },
+    async createWithdrawalAtomic(input: {
+      id: string;
+      userId: string;
+      amount: number;
+      walletAddress: string;
+      status: string;
+      feeStatus: string;
+      feeAmount: number;
+      feeRequestedAt: string | null;
+    }) {
+      const statements = [
+        sqlDb.prepare(`INSERT INTO withdrawals
+          (id, user_id, amount, wallet_address, status, service_fee_status, service_fee_amount, fee_requested_at)
+          SELECT ?, ?, ?, ?, ?, ?, ?, ?
+          WHERE EXISTS (SELECT 1 FROM balances WHERE user_id = ? AND profit >= ?)
+            AND NOT EXISTS (SELECT 1 FROM withdrawals WHERE user_id = ? AND status IN ('awaiting_fee', 'pending'))
+          RETURNING id`).bind(
+            input.id, input.userId, input.amount, input.walletAddress, input.status,
+            input.feeStatus, input.feeAmount, input.feeRequestedAt,
+            input.userId, input.amount, input.userId,
+          ),
+        sqlDb.prepare(`UPDATE balances
+          SET balance = ROUND(balance - ?, 2), profit = ROUND(profit - ?, 2), updated_at = ?
+          WHERE user_id = ? AND EXISTS (SELECT 1 FROM withdrawals WHERE id = ? AND user_id = ?)`).bind(
+            input.amount, input.amount, new Date().toISOString(),
+            input.userId, input.id, input.userId,
+          ),
+        sqlDb.prepare(`INSERT INTO transactions (user_id, kind, amount, balance_after, ref_id, note)
+          SELECT ?, 'withdrawal_request', ?, balance, ?, NULL
+          FROM balances WHERE user_id = ? AND EXISTS (
+            SELECT 1 FROM withdrawals WHERE id = ? AND user_id = ?
+          )`).bind(
+            input.userId, -input.amount, input.id,
+            input.userId, input.id, input.userId,
+          ),
+      ];
+      const results = await sqlDb.batch(statements);
+      if (results.some((result) => result.success === false)) throw new Error("Atomic withdrawal request failed");
+      return sqlDb.prepare(
+        "SELECT id, user_id, amount, status, wallet_address, service_fee_amount, service_fee_status, fee_requested_at, created_at FROM withdrawals WHERE id = ? AND user_id = ?",
+      ).bind(input.id, input.userId).first<Record<string, unknown>>();
+    },
     async refundWithdrawalAtomic(input: {
       withdrawalId: string;
       expectedStatus: string;
