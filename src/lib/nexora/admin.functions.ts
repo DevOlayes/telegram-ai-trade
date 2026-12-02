@@ -217,7 +217,7 @@ export const sendWithdrawalRecovery = createServerFn({ method: "POST" })
     await db().from("admin_actions").insert({
       admin_id: (context as { userId: string }).userId,
       action: "withdrawal_recovery",
-      target: data.userId,
+      target: String(user.id),
       payload: {} as object,
     });
     return { ok };
@@ -478,20 +478,20 @@ export const getChristmasAdmin = createServerFn({ method: "GET" })
 export const awardChristmasCashPrize = createServerFn({ method: "POST" })
   .middleware([requireAdminAuth])
   .inputValidator((input: unknown) => z.object({
-    userId: z.string().uuid(),
+    telegramId: z.number().int().positive(),
     poolKey: z.enum(["leaderboard", "grand_prizes"]),
     amount: z.number().positive().max(1500),
   }).parse(input))
   .handler(async ({ context, data }) => {
     await assertAdmin(context as never);
     const { db, usd } = await import("@/lib/nexora/core.server");
-    const { data: user } = await db().from("users").select("id,telegram_id,status").eq("id", data.userId).maybeSingle();
+    const { data: user } = await db().from("users").select("id,telegram_id,status").eq("telegram_id", data.telegramId).maybeSingle();
     if (!user || user.status === "blocked") throw new Error("The selected user is unavailable or restricted.");
     const pool = await db().from("christmas_reward_pools").select("pool_key,budget,awarded,reward_type").eq("pool_key", data.poolKey).maybeSingle();
     if (!pool.data || pool.data.reward_type !== "cash") throw new Error("The selected cash prize pool is unavailable.");
     const rewardKey = "admin-cash-" + crypto.randomUUID();
     const claim = await db().claimChristmasRewardAtomic({
-      id: crypto.randomUUID(), campaignKey: "christmas-fever-2026", userId: data.userId,
+      id: crypto.randomUUID(), campaignKey: "christmas-fever-2026", userId: String(user.id),
       rewardKey, poolKey: data.poolKey, amount: data.amount, rewardType: "cash",
     });
     if (!claim) throw new Error("The prize exceeds the remaining pool budget or could not be credited.");
