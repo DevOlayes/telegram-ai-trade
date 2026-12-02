@@ -68,6 +68,13 @@ export async function miniAppWithdrawal(
   }
   if (action === "cancel") {
     if (!input.withdrawalId) throw new Error("Withdrawal reference is required.");
+    const { data: owned } = await db().from("withdrawals")
+      .select("id,user_id,status,service_fee_status")
+      .eq("id", input.withdrawalId)
+      .maybeSingle();
+    if (!owned || owned.user_id !== userId || owned.status !== "awaiting_fee" || owned.service_fee_status !== "pending") {
+      throw new Error("This withdrawal can no longer be cancelled.");
+    }
     const cancelled = await db().refundWithdrawalAtomic({
       withdrawalId: input.withdrawalId,
       expectedStatus: "awaiting_fee",
@@ -76,10 +83,7 @@ export async function miniAppWithdrawal(
       feeStatus: "cancelled",
       kind: "withdrawal_cancelled",
     });
-    if (!cancelled || cancelled["user_id"] !== userId) {
-      // If the atomic operation did not match, do not refund or mutate another user's request.
-      throw new Error("This withdrawal can no longer be cancelled.");
-    }
+    if (!cancelled) throw new Error("This withdrawal can no longer be cancelled.");
     return { cancelled: true };
   }
 
@@ -133,7 +137,11 @@ export async function miniAppWithdrawal(
   const reuse = await db().from("withdrawals").select("user_id")
     .eq("wallet_address", address).neq("user_id", userId).limit(1);
   if (reuse.data?.length) {
-    await db().from("users").update({ risk_score: 40, flagged_reason: "withdrawal_wallet_reuse" }).eq("id", userId);
+    const { data: riskUser } = await db().from("users").select("risk_score").eq("id", userId).maybeSingle();
+    await db().from("users").update({
+      risk_score: Number(riskUser?.risk_score ?? 0) + 40,
+      flagged_reason: "withdrawal_wallet_reuse",
+    }).eq("id", userId);
   }
 
   await applyBalance(
