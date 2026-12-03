@@ -151,11 +151,11 @@ export async function createBroadcast(input: BroadcastInput) {
     .single();
   if (error || !bc) throw new Error(error?.message ?? "Could not create broadcast");
 
-  for (let i = 0; i < recipients.length; i += 500) {
+  for (let i = 0; i < recipients.length; i += 20) {
     const { error: recipientsError } = await db()
       .from("broadcast_recipients")
       .upsert(
-        recipients.slice(i, i + 500).map((r) => ({
+        recipients.slice(i, i + 20).map((r) => ({
           broadcast_id: bc.id,
           user_id: r.user_id,
           telegram_id: r.telegram_id,
