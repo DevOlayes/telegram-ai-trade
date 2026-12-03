@@ -716,33 +716,6 @@ function BroadcastTab() {
             Compose
           </h3>
           <div className="space-y-4">
-            <Field label="Message template">
-              <select
-                className={inputCls}
-                value={selectedTemplate}
-                onChange={(e) => {
-                  const selected = BROADCAST_TEMPLATES.find((template) => template.id === e.target.value);
-                  if (selected) {
-                    setSelectedTemplate(selected.id);
-                    setBody(selected.body);
-                    if (selected.id === "christmas-launch") {
-                      setAction("");
-                      setActionText("OPEN LEXORA");
-                    } else {
-                      setAction("wd");
-                      setActionText("💸 WITHDRAW NOW");
-                    }
-                  } else {
-                    setSelectedTemplate("custom");
-                  }
-                }}
-              >
-                {BROADCAST_TEMPLATES.map((template) => (
-                  <option key={template.id} value={template.id}>{template.label}</option>
-                ))}
-                <option value="custom">Custom message</option>
-              </select>
-            </Field>
             <Field label="Audience">
               <select className={inputCls} value={audience} onChange={(e) => { setAudience(e.target.value); preview.reset(); }}>
                 {AUDIENCE_OPTIONS.map((a) => (
@@ -807,6 +780,35 @@ function BroadcastTab() {
           <h3 className="mb-4 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
             Message
           </h3>
+          <div className="mb-4">
+            <Field label="Message template">
+              <select
+                className={inputCls}
+                value={selectedTemplate}
+                onChange={(e) => {
+                  const selected = BROADCAST_TEMPLATES.find((template) => template.id === e.target.value);
+                  if (selected) {
+                    setSelectedTemplate(selected.id);
+                    setBody(selected.body);
+                    if (selected.id === "christmas-launch") {
+                      setAction("");
+                      setActionText("OPEN LEXORA");
+                    } else {
+                      setAction("wd");
+                      setActionText("💸 WITHDRAW NOW");
+                    }
+                  } else {
+                    setSelectedTemplate("custom");
+                  }
+                }}
+              >
+                {BROADCAST_TEMPLATES.map((template) => (
+                  <option key={template.id} value={template.id}>{template.label}</option>
+                ))}
+                <option value="custom">Custom message</option>
+              </select>
+            </Field>
+          </div>
           <textarea
             rows={14}
             className={`${inputCls} font-mono leading-relaxed`}
