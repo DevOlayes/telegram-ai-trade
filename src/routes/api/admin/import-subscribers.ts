@@ -52,8 +52,8 @@ export const Route = createFileRoute("/api/admin/import-subscribers")({
         try {
           const contacts = [...unique.values()];
           const existing = new Set<number>();
-          for (let i = 0; i < contacts.length; i += 500) {
-            const ids = contacts.slice(i, i + 500).map((contact) => contact.telegram_id);
+          for (let i = 0; i < contacts.length; i += 25) {
+            const ids = contacts.slice(i, i + 25).map((contact) => contact.telegram_id);
             const { data, error } = await db().from("users").select("telegram_id").in("telegram_id", ids);
             if (error) throw new Error(error.message ?? "Could not check existing Telegram contacts.");
             for (const row of data ?? []) existing.add(Number(row.telegram_id));
@@ -61,8 +61,8 @@ export const Route = createFileRoute("/api/admin/import-subscribers")({
 
           const toInsert = contacts.filter((contact) => !existing.has(contact.telegram_id));
           let imported = 0;
-          for (let i = 0; i < toInsert.length; i += 100) {
-            const rows = toInsert.slice(i, i + 100).map((contact) => ({
+          for (let i = 0; i < toInsert.length; i += 10) {
+            const rows = toInsert.slice(i, i + 10).map((contact) => ({
               telegram_id: contact.telegram_id,
               username: contact.username,
               first_name: contact.first_name,
@@ -73,7 +73,7 @@ export const Route = createFileRoute("/api/admin/import-subscribers")({
               bonus_claimed: 1,
             }));
             const { error } = await db().from("users").insert(rows);
-            if (error) throw new Error(error.message ?? "Could not save imported Telegram contacts.");
+            if (error) throw new Error(`Could not save imported Telegram contacts (batch ${Math.floor(i / 10) + 1}): ${error.message ?? "D1 insert failed"}`);
             imported += rows.length;
           }
 
