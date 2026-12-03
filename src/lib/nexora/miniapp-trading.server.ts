@@ -4,7 +4,6 @@ import { db, getBalance, getSettings, toCents, track } from "./core.server";
 import { decideOutcome, planTrade, sizeTrade, type TradePlan } from "./engine.server";
 const workerEnv = env as unknown as { TELEGRAM_BOT_TOKEN?: string };
 const RISK = "balanced";
-const platforms = ["whatsapp", "telegram", "x", "facebook"] as const;
 const encode = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
 const sign = (value: string) => createHmac("sha256", workerEnv.TELEGRAM_BOT_TOKEN || "").update(value).digest("base64url");
 function makeToken(payload: Record<string, unknown>) { const body = encode(payload); return body + "." + sign(body); }
@@ -20,34 +19,9 @@ function readToken(token: string, userId: string): TradePlan | null {
     return data.plan;
   } catch { return null; }
 }
-async function shareGate(userId: string) {
-  const { data: user } = await db().from("users").select("trade_unlock_until,share_platforms").eq("id", userId).maybeSingle();
-  if (user?.trade_unlock_until && new Date(String(user.trade_unlock_until)).getTime() > Date.now()) return { locked: false, done: [] as string[] };
-  const { count, error } = await db().from("trades").select("id", { count: "exact", head: true }).eq("user_id", userId).eq("status", "settled").eq("result", "win");
-  if (error) throw error;
-  if (!count) return { locked: false, done: [] as string[] };
-  return { locked: true, done: Array.isArray(user?.share_platforms) ? user.share_platforms as string[] : [] };
-}
 export async function miniAppTrade(userId: string, input: { action?: string; platform?: string; token?: string; amount?: number }) {
   const action = input.action || "plan";
-  if (action === "share") {
-    if (!platforms.includes(input.platform as typeof platforms[number])) throw new Error("Choose a supported sharing platform.");
-    const gate = await shareGate(userId);
-    if (!gate.locked) return { unlocked: true };
-    if (gate.done.includes(input.platform!)) throw new Error("That platform is already counted. Choose another.");
-    const next = [...gate.done, input.platform!];
-    if (next.length < 2) {
-      await db().from("users").update({ share_platforms: next }).eq("id", userId);
-      return { unlocked: false, shared: next.length };
-    }
-    const until = new Date(Date.now() + 24 * 3600000).toISOString();
-    await db().from("users").update({ share_platforms: [], trade_unlock_until: until }).eq("id", userId);
-    await track(userId, "trading_unlocked", { platforms: next, source: "miniapp" });
-    return { unlocked: true, until };
-  }
   if (action === "plan") {
-    const gate = await shareGate(userId);
-    if (gate.locked) return { locked: true, shared: gate.done, required: 2 };
     const settings = await getSettings();
     const balance = await getBalance(userId);
     if (toCents(balance.balance) < 100) throw new Error("You need at least $1.00 in your cash balance to start a trade. Deposit or invite friends to top up.");
@@ -62,8 +36,6 @@ export async function miniAppTrade(userId: string, input: { action?: string; pla
   if (action === "execute") {
     const plan = readToken(String(input.token || ""), userId);
     if (!plan) throw new Error("This trade recommendation has expired. Generate a new one.");
-    const gate = await shareGate(userId);
-    if (gate.locked) throw new Error("Trading access has expired. Complete the two-platform share requirement to continue.");
     const amount = Number(input.amount);
     if (!Number.isFinite(amount) || toCents(amount) < 100) throw new Error("Enter a valid trade amount of at least $1.00.");
     const settings = await getSettings();
