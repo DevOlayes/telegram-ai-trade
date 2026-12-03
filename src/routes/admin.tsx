@@ -732,6 +732,8 @@ function BroadcastTab() {
                       setAction("wd");
                       setActionText("💸 WITHDRAW NOW");
                     }
+                  } else {
+                    setSelectedTemplate("custom");
                   }
                 }}
               >
