@@ -477,6 +477,13 @@ type CsvContact = { telegram_id: number; username: string | null; first_name: st
 
 function parseCsvRows(input: string): string[][] {
   const text = input.replace(/^\uFEFF/, "");
+  // Lexora's subscriber export is semicolon-delimited; other CSV exports may
+  // use commas, tabs, or pipes. Detect the separator from the header row.
+  const header = text.split(/\r\n|\n|\r/, 1)[0] ?? "";
+  const delimiters = [",", ";", "\t", "|"];
+  const delimiter = delimiters.reduce((best, candidate) =>
+    header.split(candidate).length > header.split(best).length ? candidate : best,
+  ",");
   const rows: string[][] = [];
   let row: string[] = [];
   let cell = "";
@@ -489,7 +496,7 @@ function parseCsvRows(input: string): string[][] {
       else cell += char;
     } else if (char === '"' && cell.length === 0) {
       quoted = true;
-    } else if (char === ",") {
+    } else if (char === delimiter) {
       row.push(cell); cell = "";
     } else if (char === "\n" || char === "\r") {
       if (char === "\r" && text[i + 1] === "\n") i++;
@@ -498,6 +505,7 @@ function parseCsvRows(input: string): string[][] {
       cell += char;
     }
   }
+  if (quoted) throw new Error("The CSV contains an unfinished quoted field.");
   if (cell.length || row.length) { row.push(cell); rows.push(row); }
   return rows.filter((values) => values.some((value) => value.trim().length > 0));
 }
