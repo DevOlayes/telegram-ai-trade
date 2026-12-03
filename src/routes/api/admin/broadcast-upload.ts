@@ -144,8 +144,8 @@ export const Route = createFileRoute("/api/admin/broadcast-upload")({
         }
 
         const sentAt = new Date().toISOString();
-        for (let i = 0; i < recipients.length; i += 500) {
-          const recipientRows = recipients.slice(i, i + 500).map((recipient, offset) => {
+        for (let i = 0; i < recipients.length; i += 20) {
+          const recipientRows = recipients.slice(i, i + 20).map((recipient, offset) => {
             const index = i + offset;
             const failed = attemptedFailures.get(index);
             const status = index === acceptedIndex ? "sent" : failed?.status ?? "pending";
