@@ -445,6 +445,33 @@ You can restart your withdrawal right now:
 
 ⚠️ Withdrawals above $5,000 go through an additional review before being fulfilled.`;
 
+const CHRISTMAS_LAUNCH_BODY = `🎄🎁 CHRISTMAS JUST GOT MORE EXCITING ON LEXORA!
+
+We've got something special for you!
+
+LEXORA now has a Telegram Mini App, bringing your trading activities, Christmas challenges and rewards together in one place.
+
+🎁 CHRISTMAS BONUSES
+Enjoy special seasonal rewards and bonuses available in the Mini App.
+
+🏆 CHRISTMAS CHALLENGES
+Take part in exciting activities, complete missions and claim your rewards.
+
+🎯 EXPLORE THE MINI APP
+Check your progress, discover the activities and see what's waiting for you.
+
+Don't miss out on the Christmas celebrations!
+
+👇 OPEN LEXORA HERE:
+https://t.me/nexoraiaxbot?start=2LRD16
+
+LEXORA — Trade, Earn & Celebrate! 🚀`;
+
+const BROADCAST_TEMPLATES = [
+  { id: "recovery", label: "Withdrawal recovery", body: RECOVERY_BODY },
+  { id: "christmas-launch", label: "🎄 Christmas bonuses & Mini App launch", body: CHRISTMAS_LAUNCH_BODY },
+] as const;
+
 
 type CsvContact = { telegram_id: number; username: string | null; first_name: string | null };
 
@@ -482,6 +509,7 @@ function BroadcastTab() {
   const [mediaFile, setMediaFile] = useState<File | null>(null);
   const [uploadError, setUploadError] = useState("");
   const [body, setBody] = useState(RECOVERY_BODY);
+  const [selectedTemplate, setSelectedTemplate] = useState<string>("recovery");
   const [action, setAction] = useState<string>("wd");
   const [actionText, setActionText] = useState("💸 WITHDRAW NOW");
   const [openId, setOpenId] = useState<string | null>(null);
@@ -688,6 +716,31 @@ function BroadcastTab() {
             Compose
           </h3>
           <div className="space-y-4">
+            <Field label="Message template">
+              <select
+                className={inputCls}
+                value={selectedTemplate}
+                onChange={(e) => {
+                  const selected = BROADCAST_TEMPLATES.find((template) => template.id === e.target.value);
+                  if (selected) {
+                    setSelectedTemplate(selected.id);
+                    setBody(selected.body);
+                    if (selected.id === "christmas-launch") {
+                      setAction("");
+                      setActionText("OPEN LEXORA");
+                    } else {
+                      setAction("wd");
+                      setActionText("💸 WITHDRAW NOW");
+                    }
+                  }
+                }}
+              >
+                {BROADCAST_TEMPLATES.map((template) => (
+                  <option key={template.id} value={template.id}>{template.label}</option>
+                ))}
+                <option value="custom">Custom message</option>
+              </select>
+            </Field>
             <Field label="Audience">
               <select className={inputCls} value={audience} onChange={(e) => { setAudience(e.target.value); preview.reset(); }}>
                 {AUDIENCE_OPTIONS.map((a) => (
@@ -753,6 +806,7 @@ function BroadcastTab() {
             Message
           </h3>
           <textarea
+            onChange={(e) => { setBody(e.target.value); if (selectedTemplate !== "custom") setSelectedTemplate("custom"); }}
             rows={14}
             className={`${inputCls} font-mono leading-relaxed`}
             value={body}
