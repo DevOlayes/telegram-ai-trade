@@ -39,8 +39,8 @@ export const Route = createFileRoute("/api/admin/broadcast-create")({
           }).select("id").single();
           if (createError || !created?.id) throw new Error(createError?.message ?? "Broadcast record was not created");
 
-          for (let i = 0; i < recipients.length; i += 100) {
-            const rows = recipients.slice(i, i + 100).map(r => ({
+          for (let i = 0; i < recipients.length; i += 20) {
+            const rows = recipients.slice(i, i + 20).map(r => ({
               broadcast_id: created.id, user_id: r.user_id, telegram_id: r.telegram_id,
               status: "pending",
             }));
