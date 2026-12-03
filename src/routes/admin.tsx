@@ -808,11 +808,13 @@ function BroadcastTab() {
             Message
           </h3>
           <textarea
-            onChange={(e) => { setBody(e.target.value); if (selectedTemplate !== "custom") setSelectedTemplate("custom"); }}
             rows={14}
             className={`${inputCls} font-mono leading-relaxed`}
             value={body}
-            onChange={(e) => setBody(e.target.value)}
+            onChange={(e) => {
+              setBody(e.target.value);
+              if (selectedTemplate !== "custom") setSelectedTemplate("custom");
+            }}
           />
           <p className="mt-2 text-xs text-muted-foreground">
             {body.length}/4000 characters
